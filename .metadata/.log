@@ -1,0 +1,23 @@
+!SESSION 2026-12-03 19:00:03.696 -----------------------------------------------
+eclipse.buildId=Version 2.1.0
+java.version=21.0.9
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=win32, ARCH=x86_64, WS=win32, NL=it_IT
+Framework arguments:  C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\Scheda_G4\.project
+Command-line arguments:  -os win32 -ws win32 -arch x86_64 C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\Scheda_G4\.project
+
+!ENTRY com.st.stm32cube.ide.mcu.informationcenter 1 1 2026-12-03 19:00:27.258
+!MESSAGE Log4j2 initialized with config file C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\.metadata\.log4j2.xml
+
+!ENTRY com.st.stm32cube.ide.mcu.ide 1 1 2026-12-03 19:00:32.961
+!MESSAGE Started RMI Server, listening on port 41337
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-03 19:00:42.897
+!MESSAGE Executed PowerShell command powershell.exe -Command "Get-CimInstance -ClassName Win32_SerialPort | Select-Object -ExpandProperty DeviceID":
+
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-03 19:00:42.899
+!MESSAGE port: 
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-03 19:00:43.757
+!MESSAGE Indexed 'Scheda_G4' (30 sources, 156 headers) in 7,05 sec: 17.011 declarations; 88.361 references; 7 unresolved inclusions; 275 syntax errors; 2.003 unresolved names (1,9%)
