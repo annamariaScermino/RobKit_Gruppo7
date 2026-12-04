@@ -21,3 +21,63 @@ Command-line arguments:  -os win32 -ws win32 -arch x86_64 C:\Users\solon\Desktop
 
 !ENTRY org.eclipse.cdt.core 1 0 2026-12-03 19:00:43.757
 !MESSAGE Indexed 'Scheda_G4' (30 sources, 156 headers) in 7,05 sec: 17.011 declarations; 88.361 references; 7 unresolved inclusions; 275 syntax errors; 2.003 unresolved names (1,9%)
+!SESSION 2026-12-04 15:10:10.389 -----------------------------------------------
+eclipse.buildId=Version 2.1.0
+java.version=21.0.9
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=win32, ARCH=x86_64, WS=win32, NL=it_IT
+Framework arguments:  C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\SchedaH7\.project
+Command-line arguments:  -os win32 -ws win32 -arch x86_64 C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\SchedaH7\.project
+
+!ENTRY com.st.stm32cube.ide.mcu.informationcenter 1 1 2026-12-04 15:10:19.186
+!MESSAGE Log4j2 initialized with config file C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\.metadata\.log4j2.xml
+
+!ENTRY com.st.stm32cube.ide.mcu.ide 1 1 2026-12-04 15:10:26.485
+!MESSAGE Started RMI Server, listening on port 41337
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-04 15:10:31.300
+!MESSAGE Executed PowerShell command powershell.exe -Command "Get-CimInstance -ClassName Win32_SerialPort | Select-Object -ExpandProperty DeviceID":
+
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-04 15:10:31.304
+!MESSAGE port: 
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-04 15:10:36.713
+!MESSAGE Indexed 'SchedaH7' (61 sources, 141 headers) in 3,49 sec: 16.364 declarations; 136.189 references; 0 unresolved inclusions; 1 syntax errors; 1 unresolved names (0,00066%)
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-04 15:55:10.543
+!MESSAGE Indexed 'SchedaH7' (59 sources, 139 headers) in 3,44 sec: 16.165 declarations; 133.970 references; 0 unresolved inclusions; 1 syntax errors; 1 unresolved names (0,00067%)
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-04 15:57:47.231
+!MESSAGE Indexed 'SchedaH7' (59 sources, 139 headers) in 2,83 sec: 16.165 declarations; 133.970 references; 0 unresolved inclusions; 1 syntax errors; 1 unresolved names (0,00067%)
+!SESSION 2026-12-04 16:12:01.214 -----------------------------------------------
+eclipse.buildId=Version 2.1.0
+java.version=21.0.9
+java.vendor=Eclipse Adoptium
+BootLoader constants: OS=win32, ARCH=x86_64, WS=win32, NL=it_IT
+Framework arguments:  C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\Scheda_G0\STM32CubeIDE\.project
+Command-line arguments:  -os win32 -ws win32 -arch x86_64 C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\Scheda_G0\STM32CubeIDE\.project
+
+!ENTRY com.st.stm32cube.ide.mcu.informationcenter 1 1 2026-12-04 16:12:16.199
+!MESSAGE Log4j2 initialized with config file C:\Users\solon\Desktop\GitRepositories\RobKit_Gruppo7\.metadata\.log4j2.xml
+
+!ENTRY com.st.stm32cube.ide.mcu.ide 1 1 2026-12-04 16:12:23.960
+!MESSAGE Started RMI Server, listening on port 41337
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-04 16:12:27.887
+!MESSAGE Indexed 'Scheda_G0' (30 sources, 91 headers) in 3,32 sec: 7.420 declarations; 56.754 references; 4 unresolved inclusions; 374 syntax errors; 1.733 unresolved names (2,6%)
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-04 16:12:30.331
+!MESSAGE Executed PowerShell command powershell.exe -Command "Get-CimInstance -ClassName Win32_SerialPort | Select-Object -ExpandProperty DeviceID":
+
+
+!ENTRY com.st.stm32cube.ide.mpu.remote.serial 1 1 2026-12-04 16:12:30.332
+!MESSAGE port: 
+
+!ENTRY org.eclipse.core.resources 2 2 2026-12-04 16:20:39.513
+!MESSAGE Save operation warnings.
+!SUBENTRY 1 org.eclipse.core.resources 2 234 2026-12-04 16:20:39.515
+!MESSAGE The project description file (.project) for 'SchedaH7' was missing.  This file contains important information about the project.  A new project description file has been created, but some information about the project may have been lost.
+
+!ENTRY org.eclipse.cdt.core 1 0 2026-12-04 16:20:46.380
+!MESSAGE Indexed 'Scheda_H7' (60 sources, 137 headers) in 6,71 sec: 15.723 declarations; 125.310 references; 5 unresolved inclusions; 387 syntax errors; 8.295 unresolved names (5,6%)
