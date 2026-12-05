@@ -133,7 +133,6 @@ int main(void)
   MX_PDM2PCM_Init();
   MX_ADC3_Init();
   MX_I2C5_Init();
-  MX_I2C1_Init();
   MX_SPI2_Init();
   /* USER CODE BEGIN 2 */
 

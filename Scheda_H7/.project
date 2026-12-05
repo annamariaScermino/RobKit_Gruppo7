@@ -229,5 +229,15 @@
 			<type>1</type>
 			<locationURI>PARENT-4-PROJECT_LOC/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Middlewares/Third_Party/FreeRTOS/Source/timers.c</locationURI>
 		</link>
+		<link>
+			<name>Drivers/BSP/Components/lis2mdl.c</name>
+			<type>1</type>
+			<locationURI>PARENT-4-PROJECT_LOC/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl/lis2mdl.c</locationURI>
+		</link>
+		<link>
+			<name>Drivers/BSP/Components/lis2mdl_reg.c</name>
+			<type>1</type>
+			<locationURI>PARENT-4-PROJECT_LOC/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl/lis2mdl_reg.c</locationURI>
+		</link>
 	</linkedResources>
 </projectDescription>

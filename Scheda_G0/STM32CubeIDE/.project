@@ -41,6 +41,21 @@
 			<locationURI>PARENT-1-PROJECT_LOC/Src/can_comm.c</locationURI>
 		</link>
 		<link>
+			<name>Application/User/custom_bus.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/custom_bus.c</locationURI>
+		</link>
+		<link>
+			<name>Application/User/custom_motion_sensors.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/custom_motion_sensors.c</locationURI>
+		</link>
+		<link>
+			<name>Application/User/custom_motion_sensors_ex.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/custom_motion_sensors_ex.c</locationURI>
+		</link>
+		<link>
 			<name>Application/User/fsm_logic.c</name>
 			<type>1</type>
 			<locationURI>PARENT-1-PROJECT_LOC/Src/fsm_logic.c</locationURI>
@@ -184,6 +199,16 @@
 			<name>Drivers/STM32G0xx_HAL_Driver/stm32g0xx_ll_rcc.c</name>
 			<type>1</type>
 			<locationURI>PARENT-5-PROJECT_LOC/STM32Cube/Repository/STM32Cube_FW_G0_V1.6.3/Drivers/STM32G0xx_HAL_Driver/Src/stm32g0xx_ll_rcc.c</locationURI>
+		</link>
+		<link>
+			<name>Drivers/BSP/Components/lsm6dsv16bx.c</name>
+			<type>1</type>
+			<locationURI>PARENT-5-PROJECT_LOC/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx/lsm6dsv16bx.c</locationURI>
+		</link>
+		<link>
+			<name>Drivers/BSP/Components/lsm6dsv16bx_reg.c</name>
+			<type>1</type>
+			<locationURI>PARENT-5-PROJECT_LOC/STM32Cube/Repository/Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx/lsm6dsv16bx_reg.c</locationURI>
 		</link>
 	</linkedResources>
 </projectDescription>

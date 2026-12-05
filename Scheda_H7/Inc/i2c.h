@@ -32,8 +32,6 @@ extern "C" {
 
 /* USER CODE END Includes */
 
-extern I2C_HandleTypeDef hi2c1;
-
 extern I2C_HandleTypeDef hi2c2;
 
 extern I2C_HandleTypeDef hi2c3;
@@ -44,7 +42,6 @@ extern I2C_HandleTypeDef hi2c5;
 
 /* USER CODE END Private defines */
 
-void MX_I2C1_Init(void);
 void MX_I2C2_Init(void);
 void MX_I2C3_Init(void);
 void MX_I2C5_Init(void);
