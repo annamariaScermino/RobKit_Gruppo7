@@ -25,6 +25,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "fsm_logic.h"
 
 /* USER CODE END Includes */
 
@@ -99,6 +100,7 @@ int main(void)
   MX_TIM17_Init();
   MX_I2C2_Init();
   /* USER CODE BEGIN 2 */
+  fsm_logic_init();
 
   /* USER CODE END 2 */
 
@@ -109,6 +111,7 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    fsm_logic();
   }
   /* USER CODE END 3 */
 }

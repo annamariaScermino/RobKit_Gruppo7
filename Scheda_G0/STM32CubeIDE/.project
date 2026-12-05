@@ -36,6 +36,16 @@
 			<locationURI>PARENT-1-PROJECT_LOC/Scheda_G0.ioc</locationURI>
 		</link>
 		<link>
+			<name>Application/User/can_comm.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/can_comm.c</locationURI>
+		</link>
+		<link>
+			<name>Application/User/fsm_logic.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/fsm_logic.c</locationURI>
+		</link>
+		<link>
 			<name>Application/User/gpio.c</name>
 			<type>1</type>
 			<locationURI>PARENT-1-PROJECT_LOC/Src/gpio.c</locationURI>
@@ -64,6 +74,11 @@
 			<name>Application/User/tim.c</name>
 			<type>1</type>
 			<locationURI>PARENT-1-PROJECT_LOC/Src/tim.c</locationURI>
+		</link>
+		<link>
+			<name>Application/User/uart_frame.c</name>
+			<type>1</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Src/uart_frame.c</locationURI>
 		</link>
 		<link>
 			<name>Application/User/usart.c</name>
