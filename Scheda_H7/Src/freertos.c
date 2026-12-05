@@ -27,11 +27,20 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "fsm_logic.h"
+#include <stdbool.h>
+#include "custom_motion_sensors.h"
+#include "vl53l8cx_api.h"
 
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
+typedef struct
+{
+  CUSTOM_MOTION_SENSOR_Axes_t acc;
+  CUSTOM_MOTION_SENSOR_Axes_t gyro;
+  CUSTOM_MOTION_SENSOR_Axes_t mag;
+} MOTION_SENSOR_DATA_t;
 
 /* USER CODE END PTD */
 

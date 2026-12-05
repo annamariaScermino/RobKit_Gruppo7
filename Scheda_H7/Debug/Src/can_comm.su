@@ -1,0 +1,3 @@
+../Src/can_comm.c:12:6:can_comm_pack_hb	24	static
+../Src/can_comm.c:24:9:can_comm_seq	16	static
+../Src/can_comm.c:43:6:can_seq_update	16	static

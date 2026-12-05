@@ -1,0 +1,7 @@
+../Src/tim.c:33:6:MX_TIM1_Init	5
+../Src/tim.c:98:6:MX_TIM2_Init	4
+../Src/tim.c:142:6:MX_TIM3_Init	4
+../Src/tim.c:186:6:MX_TIM24_Init	4
+../Src/tim.c:230:6:HAL_TIM_PWM_MspInit	5
+../Src/tim.c:278:6:HAL_TIM_MspPostInit	5
+../Src/tim.c:368:6:HAL_TIM_PWM_MspDeInit	5

@@ -1,0 +1,12 @@
+../Src/mcp2515.c:62:13:cs_low	1
+../Src/mcp2515.c:63:13:cs_high	1
+../Src/mcp2515.c:66:12:xfer	3
+../Src/mcp2515.c:77:12:write_reg	1
+../Src/mcp2515.c:83:12:read_reg	2
+../Src/mcp2515.c:95:12:bit_modify	1
+../Src/mcp2515.c:102:12:set_mode	5
+../Src/mcp2515.c:125:5:mcp2515_init	11
+../Src/mcp2515.c:149:5:mcp2515_send	6
+../Src/mcp2515.c:181:5:mcp2515_receive	8
+../Src/mcp2515.c:225:5:mcp2515_errors	5
+../Src/mcp2515.c:240:9:mcp2515_int_active	2
