@@ -8,6 +8,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #define CAN_ID_HB_H7      0x020u  /**< heartbeat H7 */
 #define CAN_ID_HB_G4      0x021u  /**< heartbeat G4 */
 #define CAN_ID_MOTOR_CMD  0x030u  /**< comando motori, master -> ESP32 -> G0 */
@@ -37,5 +41,9 @@ uint8_t can_comm_seq(const uint8_t data[8]);
 
 /** Aggiorna i contatori con il seq appena ricevuto. */
 void can_seq_update(CanSeqTrack *t, uint8_t seq);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* CAN_COMM_H */
