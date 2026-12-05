@@ -41,6 +41,11 @@ void uart_parser_reset(UartParser *p)
   p->idx = 0u;
 }
 
+int uart_parser_idle(const UartParser *p)
+{
+  return (p->state == ST_SOF) ? 1 : 0;
+}
+
 /**
  * @brief Riconosce la trama un byte alla volta.
  *

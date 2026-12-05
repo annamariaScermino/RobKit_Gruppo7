@@ -47,6 +47,9 @@ void uart_parser_reset(UartParser *p);
  */
 int uart_parser_feed(UartParser *p, uint8_t b);
 
+/** 1 se il parser aspetta l'inizio di una trama, 0 se ne sta leggendo una. */
+int uart_parser_idle(const UartParser *p);
+
 #ifdef __cplusplus
 }
 #endif
