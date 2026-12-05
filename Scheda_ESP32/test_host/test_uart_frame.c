@@ -108,6 +108,20 @@ static void test_two_frames_back_to_back(void)
   CHECK(p.frame.seq == 2u);
 }
 
+static void test_parser_idle_only_between_frames(void)
+{
+  UartParser p;
+  uart_parser_reset(&p);
+  CHECK(uart_parser_idle(&p) == 1);
+  (void)uart_parser_feed(&p, 0xAA);
+  (void)uart_parser_feed(&p, 0x30);
+  CHECK(uart_parser_idle(&p) == 0);
+  (void)uart_parser_feed(&p, 1);
+  (void)uart_parser_feed(&p, 0);
+  (void)uart_parser_feed(&p, 0);
+  CHECK(uart_parser_idle(&p) == 1);
+}
+
 int main(void)
 {
   test_encode_keepalive();
@@ -117,6 +131,7 @@ int main(void)
   test_garbage_before_frame();
   test_bad_len_is_discarded_then_resync();
   test_two_frames_back_to_back();
+  test_parser_idle_only_between_frames();
   if (failures == 0) {
     printf("ALL PASS\n");
     return 0;
