@@ -26,6 +26,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "fsm_logic.h"
 
 /* USER CODE END Includes */
 
@@ -250,9 +251,11 @@ void MX_FREERTOS_Init(void) {
 void OS_Task_Default_Start(void *argument)
 {
   /* USER CODE BEGIN OS_Task_Default_Start */
+  fsm_logic_init();
   /* Infinite loop */
   for(;;)
   {
+    fsm_logic();   /* comunicazione CAN, un passo ogni 1 ms */
     osDelay(1);
   }
   /* USER CODE END OS_Task_Default_Start */
