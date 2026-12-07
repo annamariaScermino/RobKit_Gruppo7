@@ -1,0 +1,8 @@
+../Src/robokit_tof.c:18:9:Robokit_ToF_Init	11
+../Src/robokit_tof.c:63:9:Robokit_ToF_Start	1
+../Src/robokit_tof.c:68:9:Robokit_ToF_Stop	1
+../Src/robokit_tof.c:73:9:Robokit_ToF_IsDataReady	2
+../Src/robokit_tof.c:83:9:Robokit_ToF_Read	2
+../Src/robokit_tof.c:93:9:Robokit_ToF_ReadBlocking	5
+../Src/robokit_tof.c:123:9:Robokit_ToF_GetMinDistanceMm	11
+../Src/robokit_tof.c:159:25:Robokit_ToF_GetDevHandle	1

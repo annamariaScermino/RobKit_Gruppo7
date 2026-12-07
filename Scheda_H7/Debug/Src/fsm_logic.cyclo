@@ -1,0 +1,8 @@
+../Src/fsm_logic.c:50:13:cycle_counter_start	1
+../Src/fsm_logic.c:58:13:go_error	1
+../Src/fsm_logic.c:64:13:send_frames	3
+../Src/fsm_logic.c:91:13:measure_rtt	5
+../Src/fsm_logic.c:108:16:receive_frames	10
+../Src/fsm_logic.c:153:16:check_errors	5
+../Src/fsm_logic.c:176:6:fsm_logic_init	1
+../Src/fsm_logic.c:182:6:fsm_logic	8

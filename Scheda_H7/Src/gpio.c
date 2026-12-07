@@ -67,7 +67,8 @@ void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(PC4_GPIO40_IO13_GPIO_Port, PC4_GPIO40_IO13_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, PB0_GPIO40_IO38_Pin|PB1_GPIO40_IO15_Pin|PB12_BNRG_SPI2_NSS_Pin|PB15_GPIO40_IO26_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOB, PB0_GPIO40_IO38_Pin|PB1_GPIO40_IO15_Pin|PB12_BNRG_SPI2_NSS_Pin|PB15_GPIO40_IO26_Pin
+                          |PB9_IMG_BRD_GPIO_PWR_EN_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(PF11_GPIO40_IO29_GPIO_Port, PF11_GPIO40_IO29_Pin, GPIO_PIN_RESET);
@@ -91,6 +92,9 @@ void MX_GPIO_Init(void)
   HAL_GPIO_WritePin(GPIOC, PC7_LED2_GREEN_Pin|PC8_LED1_RED_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(PB4_MAG_GPIO_CS_GPIO_Port, PB4_MAG_GPIO_CS_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pins : PE3_GPIO40_IO36_Pin PE7_GPIO40_IO31_Pin PE8_GPIO40_IO37_Pin PE10_GPIO40_IO16_Pin
@@ -102,12 +106,12 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : PA7_GPIO40_IO11_Pin */
-  GPIO_InitStruct.Pin = PA7_GPIO40_IO11_Pin;
+  /*Configure GPIO pins : PA7_GPIO40_IO11_Pin PA15_IMG_TOF_SPI3_NSS_Pin */
+  GPIO_InitStruct.Pin = PA7_GPIO40_IO11_Pin|PA15_IMG_TOF_SPI3_NSS_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(PA7_GPIO40_IO11_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /*Configure GPIO pins : PC4_GPIO40_IO13_Pin PC7_LED2_GREEN_Pin PC8_LED1_RED_Pin */
   GPIO_InitStruct.Pin = PC4_GPIO40_IO13_Pin|PC7_LED2_GREEN_Pin|PC8_LED1_RED_Pin;
@@ -116,8 +120,10 @@ void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : PB0_GPIO40_IO38_Pin PB1_GPIO40_IO15_Pin PB12_BNRG_SPI2_NSS_Pin PB15_GPIO40_IO26_Pin */
-  GPIO_InitStruct.Pin = PB0_GPIO40_IO38_Pin|PB1_GPIO40_IO15_Pin|PB12_BNRG_SPI2_NSS_Pin|PB15_GPIO40_IO26_Pin;
+  /*Configure GPIO pins : PB0_GPIO40_IO38_Pin PB1_GPIO40_IO15_Pin PB12_BNRG_SPI2_NSS_Pin PB15_GPIO40_IO26_Pin
+                           PB9_IMG_BRD_GPIO_PWR_EN_Pin */
+  GPIO_InitStruct.Pin = PB0_GPIO40_IO38_Pin|PB1_GPIO40_IO15_Pin|PB12_BNRG_SPI2_NSS_Pin|PB15_GPIO40_IO26_Pin
+                          |PB9_IMG_BRD_GPIO_PWR_EN_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;

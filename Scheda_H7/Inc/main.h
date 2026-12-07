@@ -188,6 +188,8 @@ void Error_Handler(void);
 #define PA13_SWD_SWDIO_GPIO_Port GPIOA
 #define PA14_SWD_SWCLK_Pin GPIO_PIN_14
 #define PA14_SWD_SWCLK_GPIO_Port GPIOA
+#define PA15_IMG_TOF_SPI3_NSS_Pin GPIO_PIN_15
+#define PA15_IMG_TOF_SPI3_NSS_GPIO_Port GPIOA
 #define PD1_IMU_GPIO_CS_Pin GPIO_PIN_1
 #define PD1_IMU_GPIO_CS_GPIO_Port GPIOD
 #define PD2_GPIO40_UART5_RX_Pin GPIO_PIN_2
@@ -212,6 +214,8 @@ void Error_Handler(void);
 #define PB6_SHRD_I2C1_SCL_GPIO_Port GPIOB
 #define PB7_SHRD_I2C1_SDA_Pin GPIO_PIN_7
 #define PB7_SHRD_I2C1_SDA_GPIO_Port GPIOB
+#define PB9_IMG_BRD_GPIO_PWR_EN_Pin GPIO_PIN_9
+#define PB9_IMG_BRD_GPIO_PWR_EN_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

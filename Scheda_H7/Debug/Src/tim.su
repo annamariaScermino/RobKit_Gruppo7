@@ -1,0 +1,7 @@
+../Src/tim.c:33:6:MX_TIM1_Init	104	static
+../Src/tim.c:98:6:MX_TIM2_Init	48	static
+../Src/tim.c:142:6:MX_TIM3_Init	48	static
+../Src/tim.c:186:6:MX_TIM24_Init	48	static
+../Src/tim.c:230:6:HAL_TIM_PWM_MspInit	32	static
+../Src/tim.c:278:6:HAL_TIM_MspPostInit	56	static
+../Src/tim.c:368:6:HAL_TIM_PWM_MspDeInit	16	static

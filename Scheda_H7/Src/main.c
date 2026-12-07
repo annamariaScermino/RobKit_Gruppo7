@@ -129,8 +129,8 @@ int main(void)
   MX_USART3_UART_Init();
   MX_ADC3_Init();
   MX_I2C5_Init();
-  MX_I2C1_Init();
   MX_SPI2_Init();
+  MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
 
   /* USER CODE END 2 */
