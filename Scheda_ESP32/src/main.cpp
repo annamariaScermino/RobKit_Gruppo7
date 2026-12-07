@@ -4,6 +4,7 @@
  */
 #include <Arduino.h>
 #include "fsm_logic.h"
+#include "crc16.h"
 
 void setup() {
   Serial.begin(115200);   /* console su USB */

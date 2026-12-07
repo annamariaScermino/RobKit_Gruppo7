@@ -1,0 +1,27 @@
+# Build output directories
+**/Debug/
+**/Release/
+**/build/
+**/cmake-build-*/
+**/out/
+**/.pio/
+
+# Compiled objects and dependency files
+*.o
+*.obj
+*.d
+*.su
+*.cyclo
+*.a
+
+# Firmware and executable outputs
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.exe
+
+# STM32CubeIDE build logs
+*.build.log
+global-build.log

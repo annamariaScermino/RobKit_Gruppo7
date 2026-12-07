@@ -22,6 +22,7 @@
 #include "fdcan.h"
 #include "tim.h"
 #include "gpio.h"
+#include "crc16.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
