@@ -1,3 +1,0 @@
-../Src/sai.c:32:6:MX_SAI1_Init	8	static
-../Src/sai.c:79:6:HAL_SAI_MspInit	232	static
-../Src/sai.c:154:6:HAL_SAI_MspDeInit	16	static

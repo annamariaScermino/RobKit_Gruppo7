@@ -1,8 +1,0 @@
-../Src/robokit_mag.c:16:9:Robokit_Mag_Init	24	static
-../Src/robokit_mag.c:30:9:Robokit_Mag_Enable	8	static
-../Src/robokit_mag.c:35:9:Robokit_Mag_Disable	8	static
-../Src/robokit_mag.c:40:9:Robokit_Mag_IsDataReady	16	static
-../Src/robokit_mag.c:50:9:Robokit_Mag_Read_mgauss	16	static
-../Src/robokit_mag.c:60:9:Robokit_Mag_Read_uT	32	static
-../Src/robokit_mag.c:82:9:Robokit_Mag_ReadRaw	16	static
-../Src/robokit_mag.c:92:7:Robokit_Mag_ComputeHeadingDeg	24	static

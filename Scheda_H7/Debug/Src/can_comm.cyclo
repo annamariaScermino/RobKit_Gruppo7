@@ -1,3 +1,0 @@
-../Src/can_comm.c:12:6:can_comm_pack_hb	2
-../Src/can_comm.c:24:9:can_comm_seq	1
-../Src/can_comm.c:43:6:can_seq_update	3
