@@ -1,4 +1,0 @@
-../Src/octospi.c:31:6:MX_OCTOSPI1_Init	3
-../Src/octospi.c:78:6:MX_OCTOSPI2_Init	3
-../Src/octospi.c:125:6:HAL_OSPI_MspInit	5
-../Src/octospi.c:257:6:HAL_OSPI_MspDeInit	5

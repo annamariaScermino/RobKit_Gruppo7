@@ -1,7 +1,0 @@
-../Src/vl53l8cx_platform.c:40:9:VL53L8CX_RdByte	24	static
-../Src/vl53l8cx_platform.c:53:9:VL53L8CX_WrByte	16	static
-../Src/vl53l8cx_platform.c:67:9:VL53L8CX_WrMulti	4152	static
-../Src/vl53l8cx_platform.c:123:9:VL53L8CX_RdMulti	4144	static
-../Src/vl53l8cx_platform.c:169:9:VL53L8CX_Reset_Sensor	16	static
-../Src/vl53l8cx_platform.c:185:6:VL53L8CX_SwapBuffer	24	static
-../Src/vl53l8cx_platform.c:207:9:VL53L8CX_WaitMs	16	static
