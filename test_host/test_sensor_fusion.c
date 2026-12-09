@@ -537,7 +537,7 @@ static void test_arc02_rotation(void)
     psi = sf_wrap_pi(psi + omega * SF_DT_S);
     raw_noisy(psi, raw);
     memcpy(in.mag_mg, raw, sizeof raw);
-    in.gz_rad_s = omega + bias + 0.01f * rnd_pm1();
+    in.gz_rad_s = 1.03f * omega + bias + 0.01f * rnd_pm1(); /* scala del gyro +3% */
     in.ax_g = 0.0f; in.ay_g = 0.0f;
     in.rpm_r = rpm_turn * (omega / ARC_OMEGA);
     in.rpm_l = -in.rpm_r;
