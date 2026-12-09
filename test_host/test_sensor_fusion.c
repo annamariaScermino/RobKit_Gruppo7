@@ -462,6 +462,25 @@ static void test_cal_few_samples_and_nonfinite(void)
   CHECK(c.max[1] < 1e5f);
 }
 
+static void test_cal_ignores_failed_read(void)
+{
+  SfMagCalCollector c;
+  SfMagCal cal;
+  float t[3], raw[3];
+  static const float zero[3] = {0.0f, 0.0f, 0.0f};
+  int k;
+  sf_cal_start(&c);
+  for (k = 0; k < 100; k++) {
+    make_mag(k * 2.0f * SF_PI / 100.0f, 0.0f, 0.0f, 230.0f, -400.0f, t);
+    raw[0] = t[0] + 400.0f; raw[1] = t[1]; raw[2] = t[2];
+    sf_cal_add(&c, raw);
+    if (k == 50) sf_cal_add(&c, zero);
+  }
+  CHECK(c.n == 100u);
+  CHECK(sf_cal_finish(&c, &cal) == 1);
+  CHECK_NEAR(cal.off[0], 400.0f, 2.0f);
+}
+
 /* Generatore pseudo-casuale fisso (LCG): uniforme in [-1, 1). */
 static uint32_t lcg_state = 12345u;
 
@@ -560,6 +579,7 @@ int main(void)
   test_cal_recovers_offset();
   test_cal_partial_turn();
   test_cal_few_samples_and_nonfinite();
+  test_cal_ignores_failed_read();
   test_arc02_rotation();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;

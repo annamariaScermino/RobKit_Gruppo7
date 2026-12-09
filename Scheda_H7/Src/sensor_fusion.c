@@ -187,6 +187,8 @@ void sf_cal_add(SfMagCalCollector *c, const float mag_mg[3])
   for (i = 0; i < 3; i++) {
     if (!isfinite(mag_mg[i])) return;
   }
+  /* (0, 0, 0) esatti = lettura fallita del sensore: non e' un campo vero e falserebbe min e max */
+  if (mag_mg[0] == 0.0f && mag_mg[1] == 0.0f && mag_mg[2] == 0.0f) return;
   for (i = 0; i < 3; i++) {
     if (mag_mg[i] < c->min[i]) c->min[i] = mag_mg[i];
     if (mag_mg[i] > c->max[i]) c->max[i] = mag_mg[i];
