@@ -205,6 +205,7 @@ int sf_cal_finish(const SfMagCalCollector *c, SfMagCal *out)
   rx = 0.5f * (c->max[0] - c->min[0]);
   ry = 0.5f * (c->max[1] - c->min[1]);
   /* hard-iron: il centro dell'ellisse e' l'offset; soft-iron semplificato: porta i due raggi alla media */
+  /* off[2] resta 0: in un giro in piano z non cambia, (max + min) / 2 toglierebbe B_v dal campo */
   out->off[0] = 0.5f * (c->max[0] + c->min[0]);
   out->off[1] = 0.5f * (c->max[1] + c->min[1]);
   out->off[2] = 0.0f;
