@@ -234,11 +234,11 @@ static void test_bias_converges(void)
 {
   SfState s;
   float gz = 0.5f * SF_PI / 180.0f;
-  SfInput in = still_mag_input(gz, 30.0f * SF_PI / 180.0f, 0u);
+  SfInput in = still_mag_input(gz, 70.0f * SF_PI / 180.0f, 0u);
   int i;
   sf_init(&s, NULL, NULL);
   for (i = 0; i < 3000; i++) sf_step(&s, &in);
-  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 30.0f, 1.0f);
+  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 70.0f, 1.0f);
   CHECK_NEAR(s.bias * 180.0f / SF_PI, 0.5f, 0.05f);
 }
 
