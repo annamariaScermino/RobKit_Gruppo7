@@ -411,6 +411,75 @@ static void test_cal_few_samples_and_nonfinite(void)
   CHECK(c.max[1] < 1e5f);
 }
 
+/* Generatore pseudo-casuale fisso (LCG): uniforme in [-1, 1). */
+static uint32_t lcg_state = 12345u;
+
+static float rnd_pm1(void)
+{
+  lcg_state = lcg_state * 1664525u + 1013904223u;
+  return (float)(lcg_state >> 8) / 8388608.0f - 1.0f; /* 24 bit -> [-1, 1) */
+}
+
+/* Magnetometro grezzo con guadagno, offset e rumore +-10 mG per asse. */
+static void raw_noisy(float psi, float raw[3])
+{
+  int i;
+  raw_sample(psi, raw);
+  for (i = 0; i < 3; i++) raw[i] += 10.0f * rnd_pm1();
+}
+
+#define ARC_OMEGA 0.8f /* rad/s, antiorario */
+
+/*
+ * Collaudo ARC-02 simulato: giro di 360 gradi, errore di heading <= 10 gradi.
+ * Nota (da discutere in team): nel messaggio CAN 0x051 gz e' un int16 in mdps e
+ * satura a 32.8 gradi/s (0.57 rad/s), sotto gli 0.8 rad/s usati qui. Il modulo
+ * lavora in float e non ne risente, ma il formato del messaggio va deciso.
+ */
+static void test_arc02_rotation(void)
+{
+  SfMagCalCollector col;
+  SfMagCal cal;
+  SfState s;
+  SfInput in;
+  float raw[3], psi, max_err = 0.0f, err = 0.0f;
+  const float bias = 0.5f * SF_PI / 180.0f;
+  const float rpm_turn = (ARC_OMEGA * 0.14f / 2.0f) * 60.0f / (SF_PI * 0.065f);
+  const int n_turn = (int)(2.0f * SF_PI / (ARC_OMEGA * SF_DT_S) + 0.5f);
+  int k, ok_cal;
+
+  /* 1) calibrazione: un giro completo di campioni grezzi con rumore */
+  sf_cal_start(&col);
+  for (k = 0; k < n_turn; k++) {
+    raw_noisy(k * ARC_OMEGA * SF_DT_S, raw);
+    sf_cal_add(&col, raw);
+  }
+  ok_cal = sf_cal_finish(&col, &cal);
+  CHECK(ok_cal == 1);
+
+  /* 2) init a 20 gradi e 10 s fermo; 3) giro a +0.8 rad/s; 4) 5 s fermo */
+  sf_init(&s, NULL, &cal);
+  psi = 20.0f * SF_PI / 180.0f;
+  memset(&in, 0, sizeof in);
+  in.gyro_ok = 1u; in.acc_ok = 1u; in.mag_ok = 1u; in.odo_ok = 1u;
+  for (k = 0; k < 500 + n_turn + 250; k++) {
+    float omega = (k >= 500 && k < 500 + n_turn) ? ARC_OMEGA : 0.0f;
+    psi = sf_wrap_pi(psi + omega * SF_DT_S);
+    raw_noisy(psi, raw);
+    memcpy(in.mag_mg, raw, sizeof raw);
+    in.gz_rad_s = omega + bias + 0.01f * rnd_pm1();
+    in.ax_g = 0.0f; in.ay_g = 0.0f;
+    in.rpm_r = rpm_turn * (omega / ARC_OMEGA);
+    in.rpm_l = -in.rpm_r;
+    sf_step(&s, &in);
+    err = fabsf(sf_wrap_pi(s.yaw - psi)) * 180.0f / SF_PI;
+    if (err > max_err) max_err = err;
+  }
+  printf("ARC-02: errore massimo %.2f gradi, finale %.2f gradi\n", max_err, err);
+  CHECK(max_err <= 10.0f);
+  CHECK(err <= 2.0f);
+}
+
 int main(void)
 {
   test_wrap();
@@ -436,6 +505,7 @@ int main(void)
   test_cal_recovers_offset();
   test_cal_partial_turn();
   test_cal_few_samples_and_nonfinite();
+  test_arc02_rotation();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;
 }
