@@ -103,6 +103,34 @@ void sf_step(SfState *s, const SfInput *in)
     s->flags |= SF_FLAG_NO_RATE;
   }
   s->yaw = sf_wrap_pi(s->yaw + s->rate * SF_DT_S);
+
+  /* Rover fermo (encoder a zero): il gyro misura solo il suo bias. La soglia evita di
+   * imparare come bias una rotazione vera con gli encoder fermi (guasto encoder). */
+  if (in->gyro_ok && in->odo_ok && in->rpm_l == 0.0f && in->rpm_r == 0.0f &&
+      fabsf(in->gz_rad_s - s->bias) < s->cfg.still_max_rad_s) {
+    s->bias += s->cfg.k_still * (in->gz_rad_s - s->bias) * SF_DT_S;
+  }
+
+  if (in->mag_ok) {
+    float m[3], n, psi_m, e;
+    sf_apply_cal(&s->cal, in->mag_mg, m);
+    n = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+    /* scritto cosi' un n NaN viene scartato */
+    if (n >= s->cfg.mag_min_mg && n <= s->cfg.mag_max_mg) {
+      psi_m = sf_mag_heading(m, in->ax_g, in->ay_g, in->acc_ok);
+      if (!s->initialized) {
+        s->yaw = psi_m;
+        s->initialized = 1u;
+      } else {
+        e = sf_wrap_pi(psi_m - s->yaw);
+        s->yaw = sf_wrap_pi(s->yaw + s->cfg.kp * e * SF_DT_S);
+        if (in->gyro_ok) s->bias -= s->cfg.ki * e * SF_DT_S;
+      }
+      s->flags |= SF_FLAG_MAG_USED;
+    } else {
+      s->flags |= SF_FLAG_MAG_REJECTED;
+    }
+  }
 }
 
 int16_t sf_yaw_cdeg(const SfState *s)

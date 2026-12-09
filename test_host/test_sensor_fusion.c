@@ -208,6 +208,92 @@ static void test_apply_cal(void)
   CHECK_NEAR(out[2], -20.0f, 1e-4f);
 }
 
+/* Ingresso da fermo con campo magnetico valido a heading psi, piano. */
+static SfInput still_mag_input(float gz, float psi, uint8_t odo_ok)
+{
+  SfInput in = gyro_input(gz);
+  make_mag(psi, 0.0f, 0.0f, 230.0f, -400.0f, in.mag_mg);
+  in.mag_ok = 1u;
+  in.acc_ok = 1u;
+  in.odo_ok = odo_ok;
+  return in;
+}
+
+static void test_init_snap(void)
+{
+  SfState s;
+  SfInput in = still_mag_input(0.0f, 120.0f * SF_PI / 180.0f, 0u);
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK(s.initialized == 1u);
+  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 120.0f, 0.5f);
+  CHECK((s.flags & SF_FLAG_MAG_USED) != 0u);
+}
+
+static void test_bias_converges(void)
+{
+  SfState s;
+  float gz = 0.5f * SF_PI / 180.0f;
+  SfInput in = still_mag_input(gz, 30.0f * SF_PI / 180.0f, 0u);
+  int i;
+  sf_init(&s, NULL, NULL);
+  for (i = 0; i < 3000; i++) sf_step(&s, &in);
+  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 30.0f, 1.0f);
+  CHECK_NEAR(s.bias * 180.0f / SF_PI, 0.5f, 0.05f);
+}
+
+static void test_still_bias(void)
+{
+  SfState s;
+  float gz = 0.5f * SF_PI / 180.0f;
+  SfInput in = gyro_input(gz);
+  int i;
+  in.odo_ok = 1u;
+  sf_init(&s, NULL, NULL);
+  for (i = 0; i < 1000; i++) sf_step(&s, &in);
+  CHECK_NEAR(s.bias * 180.0f / SF_PI, 0.5f, 0.05f);
+}
+
+static void test_still_ignores_real_turn(void)
+{
+  SfState s;
+  SfInput in = gyro_input(0.3f);
+  int i;
+  in.odo_ok = 1u;
+  sf_init(&s, NULL, NULL);
+  for (i = 0; i < 250; i++) sf_step(&s, &in);
+  CHECK(s.bias == 0.0f);
+}
+
+static void test_mag_out_of_range(void)
+{
+  SfState s;
+  SfInput in = still_mag_input(0.1f, 30.0f * SF_PI / 180.0f, 0u);
+  float n = sqrtf(in.mag_mg[0] * in.mag_mg[0] + in.mag_mg[1] * in.mag_mg[1] +
+                  in.mag_mg[2] * in.mag_mg[2]);
+  int i;
+  for (i = 0; i < 3; i++) in.mag_mg[i] *= 900.0f / n;
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_MAG_REJECTED) != 0u);
+  CHECK((s.flags & SF_FLAG_MAG_USED) == 0u);
+  CHECK(s.initialized == 0u);
+  for (i = 0; i < 49; i++) sf_step(&s, &in);
+  CHECK_NEAR(s.yaw, 0.1f, 1e-4f);
+}
+
+static void test_mag_zero(void)
+{
+  SfState s;
+  SfInput in = gyro_input(0.0f);
+  in.mag_ok = 1u;
+  in.acc_ok = 1u;
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_MAG_REJECTED) != 0u);
+  CHECK(isfinite(s.yaw));
+}
+
 int main(void)
 {
   test_wrap();
@@ -221,6 +307,12 @@ int main(void)
   test_heading_tilt();
   test_heading_acc_saturated();
   test_apply_cal();
+  test_init_snap();
+  test_bias_converges();
+  test_still_bias();
+  test_still_ignores_real_turn();
+  test_mag_out_of_range();
+  test_mag_zero();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;
 }

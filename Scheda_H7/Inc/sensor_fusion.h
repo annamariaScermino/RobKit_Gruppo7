@@ -47,7 +47,7 @@ void sf_default_config(SfConfig *c);
 /** @brief Azzera lo stato. cfg NULL = default; cal NULL = offset 0 e scala 1. */
 void sf_init(SfState *s, const SfConfig *cfg, const SfMagCal *cal);
 
-/** @brief Un passo del filtro (SF_DT_S). Azzera i flag e integra la rotazione. */
+/** @brief Un passo del filtro (SF_DT_S). Azzera i flag, integra la rotazione, stima il bias da fermo e corregge con il magnetometro. */
 void sf_step(SfState *s, const SfInput *in);
 
 /** @brief Applica la calibrazione: out = (in - off) * scale, per asse [mG]. */
