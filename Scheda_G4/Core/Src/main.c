@@ -22,7 +22,6 @@
 #include "fdcan.h"
 #include "tim.h"
 #include "gpio.h"
-#include "crc16.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -95,6 +94,7 @@ int main(void)
   MX_ADC2_Init();
   MX_FDCAN1_Init();
   MX_TIM3_Init();
+  MX_ADC5_Init();
   /* USER CODE BEGIN 2 */
   CanG4_Init();
 
