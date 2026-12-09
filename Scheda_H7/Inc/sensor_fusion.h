@@ -50,6 +50,15 @@ void sf_init(SfState *s, const SfConfig *cfg, const SfMagCal *cal);
 /** @brief Un passo del filtro (SF_DT_S). Azzera i flag e integra la rotazione. */
 void sf_step(SfState *s, const SfInput *in);
 
+/** @brief Applica la calibrazione: out = (in - off) * scale, per asse [mG]. */
+void sf_apply_cal(const SfMagCal *cal, const float in_mg[3], float out_mg[3]);
+
+/**
+ * @brief Heading dal nord magnetico [rad, (-pi, pi]] da campo calibrato e accelerometro.
+ *        Con acc_ok = 0 non compensa l'inclinazione (roll = pitch = 0).
+ */
+float sf_mag_heading(const float m[3], float ax_g, float ay_g, uint8_t acc_ok);
+
 /** @brief Riporta un angolo in (-pi, pi]. */
 float sf_wrap_pi(float a);
 

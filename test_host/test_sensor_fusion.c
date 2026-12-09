@@ -122,6 +122,92 @@ static void test_outputs(void)
   CHECK(sf_yaw_rate_mrad_s(&s) == -32768);
 }
 
+/* Campo magnetico misurato nel corpo: m_b = R^T * (B_h, 0, B_v), R = Rz(psi)*Ry(theta)*Rx(phi). */
+static void make_mag(float psi, float phi, float theta, float bh, float bv, float out[3])
+{
+  float cz = cosf(psi), sz = sinf(psi);
+  float cy = cosf(theta), sy = sinf(theta);
+  float cx = cosf(phi), sx = sinf(phi);
+  float rz[3][3] = {{cz, -sz, 0.0f}, {sz, cz, 0.0f}, {0.0f, 0.0f, 1.0f}};
+  float ry[3][3] = {{cy, 0.0f, sy}, {0.0f, 1.0f, 0.0f}, {-sy, 0.0f, cy}};
+  float rx[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, cx, -sx}, {0.0f, sx, cx}};
+  float t[3][3], r[3][3];
+  float w[3];
+  int i, j, k;
+  w[0] = bh; w[1] = 0.0f; w[2] = bv;
+  for (i = 0; i < 3; i++)
+    for (j = 0; j < 3; j++) {
+      t[i][j] = 0.0f;
+      for (k = 0; k < 3; k++) t[i][j] += rz[i][k] * ry[k][j];
+    }
+  for (i = 0; i < 3; i++)
+    for (j = 0; j < 3; j++) {
+      r[i][j] = 0.0f;
+      for (k = 0; k < 3; k++) r[i][j] += t[i][k] * rx[k][j];
+    }
+  for (i = 0; i < 3; i++) {
+    out[i] = 0.0f;
+    for (k = 0; k < 3; k++) out[i] += r[k][i] * w[k];
+  }
+}
+
+/* Accelerometro da fermo: ax = -sin(theta), ay = sin(phi)*cos(theta). */
+static void make_acc(float phi, float theta, float *ax, float *ay)
+{
+  *ax = -sinf(theta);
+  *ay = sinf(phi) * cosf(theta);
+}
+
+/* Errore di heading in gradi, con differenza riportata in (-pi, pi]. */
+static float heading_err_deg(float got, float want)
+{
+  return fabsf(sf_wrap_pi(got - want)) * 180.0f / SF_PI;
+}
+
+static void test_heading_flat(void)
+{
+  static const float psi_deg[] = {0.0f, 45.0f, 90.0f, 179.0f, -90.0f};
+  int i;
+  for (i = 0; i < 5; i++) {
+    float psi = psi_deg[i] * SF_PI / 180.0f;
+    float m[3], ax, ay;
+    make_mag(psi, 0.0f, 0.0f, 230.0f, -400.0f, m);
+    make_acc(0.0f, 0.0f, &ax, &ay);
+    CHECK(heading_err_deg(sf_mag_heading(m, ax, ay, 1u), psi) < 0.1f);
+  }
+}
+
+static void test_heading_tilt(void)
+{
+  float psi = 60.0f * SF_PI / 180.0f;
+  float phi = -8.0f * SF_PI / 180.0f;
+  float theta = 10.0f * SF_PI / 180.0f;
+  float m[3], ax, ay;
+  make_mag(psi, phi, theta, 230.0f, -400.0f, m);
+  make_acc(phi, theta, &ax, &ay);
+  CHECK(heading_err_deg(sf_mag_heading(m, ax, ay, 1u), psi) < 0.5f);
+  CHECK(heading_err_deg(sf_mag_heading(m, ax, ay, 0u), psi) > 5.0f);
+}
+
+static void test_heading_acc_saturated(void)
+{
+  float m[3];
+  make_mag(0.3f, 0.0f, 0.0f, 230.0f, -400.0f, m);
+  CHECK(isfinite(sf_mag_heading(m, 1.5f, -1.3f, 1u)));
+  CHECK(isfinite(sf_mag_heading(m, NAN, NAN, 1u)));
+}
+
+static void test_apply_cal(void)
+{
+  SfMagCal cal = {{100.0f, -50.0f, 0.0f}, {1.0f, 1.2f, 1.0f}};
+  float in[3] = {300.0f, 50.0f, -20.0f};
+  float out[3];
+  sf_apply_cal(&cal, in, out);
+  CHECK_NEAR(out[0], 200.0f, 1e-4f);
+  CHECK_NEAR(out[1], 120.0f, 1e-4f);
+  CHECK_NEAR(out[2], -20.0f, 1e-4f);
+}
+
 int main(void)
 {
   test_wrap();
@@ -131,6 +217,10 @@ int main(void)
   test_no_rate();
   test_long_gyro_only();
   test_outputs();
+  test_heading_flat();
+  test_heading_tilt();
+  test_heading_acc_saturated();
+  test_apply_cal();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;
 }

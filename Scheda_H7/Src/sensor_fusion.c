@@ -49,6 +49,40 @@ float sf_wrap_pi(float a)
   return a;
 }
 
+void sf_apply_cal(const SfMagCal *cal, const float in_mg[3], float out_mg[3])
+{
+  int i;
+  for (i = 0; i < 3; i++) {
+    out_mg[i] = (in_mg[i] - cal->off[i]) * cal->scale[i];
+  }
+}
+
+/** @brief Limita x a [-1, 1]; un NaN diventa -1, cosi' asinf non riceve mai NaN. */
+static float clamp_unit(float x)
+{
+  if (!(x > -1.0f)) x = -1.0f;
+  if (x > 1.0f) x = 1.0f;
+  return x;
+}
+
+float sf_mag_heading(const float m[3], float ax_g, float ay_g, uint8_t acc_ok)
+{
+  float theta = 0.0f, phi = 0.0f;
+  float mx_h, my_h;
+  if (acc_ok) {
+    /* da fermo: ax = -sin(theta), ay = sin(phi) * cos(theta) */
+    float c;
+    theta = asinf(clamp_unit(-ax_g));
+    c = cosf(theta);
+    if (c < 1e-6f) c = 1e-6f; /* theta = +-90 gradi: evita la divisione per zero */
+    phi = asinf(clamp_unit(ay_g / c));
+  }
+  /* campo riportato nel piano orizzontale; nord = +x, quindi yaw = atan2(-my_h, mx_h) */
+  mx_h = m[0] * cosf(theta) + (m[1] * sinf(phi) + m[2] * cosf(phi)) * sinf(theta);
+  my_h = m[1] * cosf(phi) - m[2] * sinf(phi);
+  return atan2f(-my_h, mx_h);
+}
+
 /** @brief Velocita' di una ruota [m/s] da giri/min. */
 static float wheel_speed(const SfState *s, float rpm)
 {
