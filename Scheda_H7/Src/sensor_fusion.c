@@ -98,10 +98,14 @@ static float odo_rate(const SfState *s, const SfInput *in)
 void sf_step(SfState *s, const SfInput *in)
 {
   const float old_bias = s->bias;
+  /* un ingresso non finito vale come sensore non valido: un solo NaN nello stato lo avvelenerebbe per sempre */
+  const uint8_t gyro_ok = (uint8_t)(in->gyro_ok && isfinite(in->gz_rad_s));
+  const uint8_t odo_ok = (uint8_t)(in->odo_ok && isfinite(in->rpm_l) && isfinite(in->rpm_r));
+  const uint8_t acc_ok = (uint8_t)(in->acc_ok && isfinite(in->ax_g) && isfinite(in->ay_g));
   s->flags = 0u;
-  if (in->gyro_ok) {
+  if (gyro_ok) {
     s->rate = in->gz_rad_s - s->bias;
-  } else if (in->odo_ok) {
+  } else if (odo_ok) {
     s->rate = odo_rate(s, in);
     s->flags |= SF_FLAG_RATE_ODO;
   } else {
@@ -111,7 +115,7 @@ void sf_step(SfState *s, const SfInput *in)
   s->yaw = sf_wrap_pi(s->yaw + s->rate * SF_DT_S);
 
   /* Coerenza: gyro (con il bias di prima di questo passo) contro odometria. Non tocca lo yaw. */
-  if (in->gyro_ok && in->odo_ok) {
+  if (gyro_ok && odo_ok) {
     if (fabsf((in->gz_rad_s - old_bias) - odo_rate(s, in)) > s->cfg.incoh_rad_s) {
       if (s->incoh_count < 255u) s->incoh_count++;
     } else {
@@ -124,7 +128,7 @@ void sf_step(SfState *s, const SfInput *in)
 
   /* Rover fermo (encoder a zero): il gyro misura solo il suo bias. La soglia evita di
    * imparare come bias una rotazione vera con gli encoder fermi (guasto encoder). */
-  if (in->gyro_ok && in->odo_ok && in->rpm_l == 0.0f && in->rpm_r == 0.0f &&
+  if (gyro_ok && odo_ok && in->rpm_l == 0.0f && in->rpm_r == 0.0f &&
       fabsf(in->gz_rad_s - s->bias) < s->cfg.still_max_rad_s) {
     s->bias += s->cfg.k_still * (in->gz_rad_s - s->bias) * SF_DT_S;
   }
@@ -135,14 +139,14 @@ void sf_step(SfState *s, const SfInput *in)
     n = sqrtf(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
     /* scritto cosi' un n NaN viene scartato */
     if (n >= s->cfg.mag_min_mg && n <= s->cfg.mag_max_mg) {
-      psi_m = sf_mag_heading(m, in->ax_g, in->ay_g, in->acc_ok);
+      psi_m = sf_mag_heading(m, in->ax_g, in->ay_g, acc_ok);
       if (!s->initialized) {
-        s->yaw = psi_m;
+        s->yaw = sf_wrap_pi(psi_m);
         s->initialized = 1u;
       } else {
         e = sf_wrap_pi(psi_m - s->yaw);
         s->yaw = sf_wrap_pi(s->yaw + s->cfg.kp * e * SF_DT_S);
-        if (in->gyro_ok) s->bias -= s->cfg.ki * e * SF_DT_S;
+        if (gyro_ok) s->bias -= s->cfg.ki * e * SF_DT_S;
       }
       s->flags |= SF_FLAG_MAG_USED;
     } else {

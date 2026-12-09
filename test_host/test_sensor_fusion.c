@@ -230,6 +230,57 @@ static void test_init_snap(void)
   CHECK((s.flags & SF_FLAG_MAG_USED) != 0u);
 }
 
+static void test_nonfinite_gz_does_not_poison(void)
+{
+  SfState s;
+  SfInput in = still_mag_input(0.0f, 70.0f * SF_PI / 180.0f, 0u);
+  SfInput bad = in;
+  int i;
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in); /* snap */
+  bad.gz_rad_s = NAN;
+  bad.mag_ok = 0u;
+  sf_step(&s, &bad);
+  for (i = 0; i < 500; i++) sf_step(&s, &in);
+  CHECK(isfinite(s.yaw));
+  CHECK(isfinite(s.bias));
+  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 70.0f, 1.0f);
+}
+
+static void test_nonfinite_rpm_does_not_poison(void)
+{
+  SfState s;
+  SfInput in;
+  memset(&in, 0, sizeof in);
+  in.odo_ok = 1u;
+  in.rpm_l = INFINITY;
+  in.rpm_r = 0.0f;
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK(isfinite(s.yaw));
+  CHECK(isfinite(s.rate));
+  CHECK((s.flags & SF_FLAG_NO_RATE) != 0u);
+}
+
+static void test_nonfinite_acc_treated_as_not_ok(void)
+{
+  SfState s;
+  SfInput in = still_mag_input(0.0f, 70.0f * SF_PI / 180.0f, 0u);
+  in.ax_g = NAN;
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK_NEAR(s.yaw * 180.0f / SF_PI, 70.0f, 0.5f);
+}
+
+static void test_init_snap_wraps(void)
+{
+  SfState s;
+  SfInput in = still_mag_input(0.0f, SF_PI, 0u);
+  sf_init(&s, NULL, NULL);
+  sf_step(&s, &in);
+  CHECK(s.yaw > -SF_PI && s.yaw <= SF_PI);
+}
+
 static void test_bias_converges(void)
 {
   SfState s;
@@ -494,6 +545,10 @@ int main(void)
   test_heading_acc_saturated();
   test_apply_cal();
   test_init_snap();
+  test_init_snap_wraps();
+  test_nonfinite_gz_does_not_poison();
+  test_nonfinite_rpm_does_not_poison();
+  test_nonfinite_acc_treated_as_not_ok();
   test_bias_converges();
   test_still_bias();
   test_still_ignores_real_turn();
