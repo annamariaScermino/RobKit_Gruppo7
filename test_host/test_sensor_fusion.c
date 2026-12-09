@@ -294,6 +294,53 @@ static void test_mag_zero(void)
   CHECK(isfinite(s.yaw));
 }
 
+static void test_incoherent_after_300ms(void)
+{
+  SfState s;
+  SfInput in = gyro_input(0.5f);
+  int i;
+  in.odo_ok = 1u; /* rpm a 0: odometria dice "fermo", il gyro dice 0.5 rad/s */
+  sf_init(&s, NULL, NULL);
+  for (i = 1; i <= 14; i++) sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_INCOHERENT) == 0u);
+  sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_INCOHERENT) != 0u);
+}
+
+static void test_coherent_turn(void)
+{
+  SfState s;
+  SfInput in;
+  int i, ok = 1;
+  memset(&in, 0, sizeof in);
+  in.rpm_r = 20.0f;
+  in.rpm_l = -20.0f;
+  in.odo_ok = 1u;
+  in.gyro_ok = 1u;
+  in.gz_rad_s = (2.0f * 20.0f * SF_PI * 0.065f / 60.0f) / 0.14f;
+  sf_init(&s, NULL, NULL);
+  for (i = 0; i < 100; i++) {
+    sf_step(&s, &in);
+    if ((s.flags & SF_FLAG_INCOHERENT) != 0u) ok = 0;
+  }
+  CHECK(ok);
+}
+
+static void test_incoherence_resets(void)
+{
+  SfState s;
+  SfInput in = gyro_input(0.5f);
+  int i;
+  in.odo_ok = 1u;
+  sf_init(&s, NULL, NULL);
+  for (i = 0; i < 20; i++) sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_INCOHERENT) != 0u);
+  in.odo_ok = 0u; /* odometria non valida: contatore a zero */
+  sf_step(&s, &in);
+  CHECK((s.flags & SF_FLAG_INCOHERENT) == 0u);
+  CHECK(s.incoh_count == 0u);
+}
+
 int main(void)
 {
   test_wrap();
@@ -313,6 +360,9 @@ int main(void)
   test_still_ignores_real_turn();
   test_mag_out_of_range();
   test_mag_zero();
+  test_incoherent_after_300ms();
+  test_coherent_turn();
+  test_incoherence_resets();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;
 }

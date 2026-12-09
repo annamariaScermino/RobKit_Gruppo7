@@ -89,20 +89,38 @@ static float wheel_speed(const SfState *s, float rpm)
   return rpm * SF_PI * s->cfg.wheel_diam_m / 60.0f;
 }
 
+/** @brief Rotazione da odometria [rad/s]: (v_R - v_L) / carreggiata, positiva in senso antiorario come gz. */
+static float odo_rate(const SfState *s, const SfInput *in)
+{
+  return (wheel_speed(s, in->rpm_r) - wheel_speed(s, in->rpm_l)) / s->cfg.track_m;
+}
+
 void sf_step(SfState *s, const SfInput *in)
 {
+  const float old_bias = s->bias;
   s->flags = 0u;
   if (in->gyro_ok) {
     s->rate = in->gz_rad_s - s->bias;
   } else if (in->odo_ok) {
-    /* (v_R - v_L) / carreggiata: positivo in senso antiorario, come gz */
-    s->rate = (wheel_speed(s, in->rpm_r) - wheel_speed(s, in->rpm_l)) / s->cfg.track_m;
+    s->rate = odo_rate(s, in);
     s->flags |= SF_FLAG_RATE_ODO;
   } else {
     s->rate = 0.0f;
     s->flags |= SF_FLAG_NO_RATE;
   }
   s->yaw = sf_wrap_pi(s->yaw + s->rate * SF_DT_S);
+
+  /* Coerenza: gyro (con il bias di prima di questo passo) contro odometria. Non tocca lo yaw. */
+  if (in->gyro_ok && in->odo_ok) {
+    if (fabsf((in->gz_rad_s - old_bias) - odo_rate(s, in)) > s->cfg.incoh_rad_s) {
+      if (s->incoh_count < 255u) s->incoh_count++;
+    } else {
+      s->incoh_count = 0u;
+    }
+  } else {
+    s->incoh_count = 0u;
+  }
+  if (s->incoh_count >= s->cfg.incoh_steps) s->flags |= SF_FLAG_INCOHERENT;
 
   /* Rover fermo (encoder a zero): il gyro misura solo il suo bias. La soglia evita di
    * imparare come bias una rotazione vera con gli encoder fermi (guasto encoder). */
