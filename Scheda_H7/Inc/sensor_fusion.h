@@ -12,6 +12,9 @@
 
 #define SF_DT_S 0.02f /* passo fisso del filtro [s] */
 
+#define SF_CAL_MIN_SAMPLES   50u    /* campioni minimi per accettare la calibrazione */
+#define SF_CAL_MIN_EXCURSION 300.0f /* escursione minima (max - min) su x e y [mG] */
+
 #define SF_FLAG_MAG_USED     0x01u
 #define SF_FLAG_MAG_REJECTED 0x02u
 #define SF_FLAG_RATE_ODO     0x04u /* rotazione presa dall'odometria */
@@ -52,6 +55,21 @@ void sf_step(SfState *s, const SfInput *in);
 
 /** @brief Applica la calibrazione: out = (in - off) * scale, per asse [mG]. */
 void sf_apply_cal(const SfMagCal *cal, const float in_mg[3], float out_mg[3]);
+
+/** @brief Minimo e massimo per asse dei campioni grezzi, raccolti durante un giro completo in piano. */
+typedef struct { float min[3], max[3]; uint16_t n; } SfMagCalCollector;
+
+/** @brief Azzera il collettore. */
+void sf_cal_start(SfMagCalCollector *c);
+
+/** @brief Aggiunge un campione grezzo [mG]. Ignora campioni con una componente non finita. n satura a 65535. */
+void sf_cal_add(SfMagCalCollector *c, const float mag_mg[3]);
+
+/**
+ * @brief Calcola offset e scala hard-iron (solo x e y; z: offset 0, scala 1).
+ *        Ritorna 1 se n >= 50 e l'escursione di x e y e' >= 300 mG, altrimenti 0 e *out non cambia.
+ */
+int sf_cal_finish(const SfMagCalCollector *c, SfMagCal *out);
 
 /**
  * @brief Heading dal nord magnetico [rad, (-pi, pi]] da campo calibrato e accelerometro.

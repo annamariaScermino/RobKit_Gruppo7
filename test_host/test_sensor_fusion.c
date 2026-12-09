@@ -341,6 +341,76 @@ static void test_incoherence_resets(void)
   CHECK(s.incoh_count == 0u);
 }
 
+/* Campione grezzo: campo vero (B_h 230, B_v -400) con guadagno e offset del sensore. */
+static void raw_sample(float psi, float raw[3])
+{
+  static const float off[3] = {80.0f, -120.0f, 30.0f};
+  static const float gain[3] = {1.0f, 1.15f, 1.0f};
+  float t[3];
+  int i;
+  make_mag(psi, 0.0f, 0.0f, 230.0f, -400.0f, t);
+  for (i = 0; i < 3; i++) raw[i] = t[i] * gain[i] + off[i];
+}
+
+static void test_cal_recovers_offset(void)
+{
+  SfMagCalCollector c;
+  SfMagCal cal;
+  float raw[3], a[3], b[3];
+  int k;
+  sf_cal_start(&c);
+  for (k = 0; k < 100; k++) {
+    raw_sample(k * 2.0f * SF_PI / 100.0f, raw);
+    sf_cal_add(&c, raw);
+  }
+  CHECK(sf_cal_finish(&c, &cal) == 1);
+  CHECK_NEAR(cal.off[0], 80.0f, 2.0f);
+  CHECK_NEAR(cal.off[1], -120.0f, 2.0f);
+  CHECK_NEAR(cal.off[2], 0.0f, 1e-6f);
+  CHECK_NEAR(cal.scale[2], 1.0f, 1e-6f);
+  raw_sample(0.0f, raw);
+  sf_apply_cal(&cal, raw, a);
+  raw_sample(0.5f * SF_PI, raw);
+  sf_apply_cal(&cal, raw, b);
+  /* a: nord, il raggio e' su x; b: ovest, il raggio e' su y */
+  CHECK(fabsf(fabsf(a[0]) - fabsf(b[1])) < 0.01f * fabsf(a[0]));
+}
+
+static void test_cal_partial_turn(void)
+{
+  SfMagCalCollector c;
+  SfMagCal cal;
+  float raw[3];
+  int k;
+  memset(&cal, 0, sizeof cal);
+  cal.scale[0] = 7.0f;
+  sf_cal_start(&c);
+  for (k = 0; k < 100; k++) {
+    raw_sample(k * 0.5f * SF_PI / 100.0f, raw);
+    sf_cal_add(&c, raw);
+  }
+  CHECK(sf_cal_finish(&c, &cal) == 0);
+  CHECK_NEAR(cal.scale[0], 7.0f, 1e-6f); /* out intatto */
+}
+
+static void test_cal_few_samples_and_nonfinite(void)
+{
+  SfMagCalCollector c;
+  SfMagCal cal;
+  float raw[3], bad[3];
+  int k;
+  sf_cal_start(&c);
+  for (k = 0; k < 40; k++) { /* giro completo ma solo 40 campioni */
+    raw_sample(k * 2.0f * SF_PI / 40.0f, raw);
+    sf_cal_add(&c, raw);
+  }
+  CHECK(sf_cal_finish(&c, &cal) == 0);
+  bad[0] = NAN; bad[1] = 1e6f; bad[2] = 0.0f;
+  sf_cal_add(&c, bad);
+  CHECK(c.n == 40u); /* campione non finito ignorato */
+  CHECK(c.max[1] < 1e5f);
+}
+
 int main(void)
 {
   test_wrap();
@@ -363,6 +433,9 @@ int main(void)
   test_incoherent_after_300ms();
   test_coherent_turn();
   test_incoherence_resets();
+  test_cal_recovers_offset();
+  test_cal_partial_turn();
+  test_cal_few_samples_and_nonfinite();
   if (failures == 0) printf("ALL PASS\n");
   return failures == 0 ? 0 : 1;
 }

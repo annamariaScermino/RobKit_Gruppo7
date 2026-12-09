@@ -166,3 +166,44 @@ int16_t sf_yaw_rate_mrad_s(const SfState *s)
   if (v < -32768.0f) v = -32768.0f;
   return (int16_t)v;
 }
+
+void sf_cal_start(SfMagCalCollector *c)
+{
+  int i;
+  for (i = 0; i < 3; i++) {
+    c->min[i] = INFINITY;
+    c->max[i] = -INFINITY;
+  }
+  c->n = 0u;
+}
+
+void sf_cal_add(SfMagCalCollector *c, const float mag_mg[3])
+{
+  int i;
+  for (i = 0; i < 3; i++) {
+    if (!isfinite(mag_mg[i])) return;
+  }
+  for (i = 0; i < 3; i++) {
+    if (mag_mg[i] < c->min[i]) c->min[i] = mag_mg[i];
+    if (mag_mg[i] > c->max[i]) c->max[i] = mag_mg[i];
+  }
+  if (c->n < UINT16_MAX) c->n++;
+}
+
+int sf_cal_finish(const SfMagCalCollector *c, SfMagCal *out)
+{
+  float rx, ry;
+  if (c->n < SF_CAL_MIN_SAMPLES) return 0;
+  if (!((c->max[0] - c->min[0]) >= SF_CAL_MIN_EXCURSION)) return 0;
+  if (!((c->max[1] - c->min[1]) >= SF_CAL_MIN_EXCURSION)) return 0;
+  rx = 0.5f * (c->max[0] - c->min[0]);
+  ry = 0.5f * (c->max[1] - c->min[1]);
+  /* hard-iron: il centro dell'ellisse e' l'offset; soft-iron semplificato: porta i due raggi alla media */
+  out->off[0] = 0.5f * (c->max[0] + c->min[0]);
+  out->off[1] = 0.5f * (c->max[1] + c->min[1]);
+  out->off[2] = 0.0f;
+  out->scale[0] = 0.5f * (rx + ry) / rx;
+  out->scale[1] = 0.5f * (rx + ry) / ry;
+  out->scale[2] = 1.0f;
+  return 1;
+}
