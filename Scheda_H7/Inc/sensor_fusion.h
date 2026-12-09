@@ -1,0 +1,62 @@
+/**
+ * @file    sensor_fusion.h
+ * @brief   Stima dello yaw (filtro complementare con bias del gyro). C puro, senza HAL.
+ *
+ * Convenzioni: corpo x avanti, y sinistra, z su. Mondo x nord magnetico, y ovest, z su.
+ * Lo yaw e' l'angolo dal nord magnetico, positivo in senso antiorario, in (-pi, pi].
+ */
+#ifndef SENSOR_FUSION_H
+#define SENSOR_FUSION_H
+
+#include <stdint.h>
+
+#define SF_DT_S 0.02f /* passo fisso del filtro [s] */
+
+#define SF_FLAG_MAG_USED     0x01u
+#define SF_FLAG_MAG_REJECTED 0x02u
+#define SF_FLAG_RATE_ODO     0x04u /* rotazione presa dall'odometria */
+#define SF_FLAG_INCOHERENT   0x08u /* gyro e odometria in disaccordo */
+#define SF_FLAG_NO_RATE      0x10u /* ne' gyro ne' odometria */
+
+typedef struct {
+  float kp, ki, k_still, still_max_rad_s, wheel_diam_m, track_m,
+        mag_min_mg, mag_max_mg, incoh_rad_s;
+  uint8_t incoh_steps;
+} SfConfig;
+
+typedef struct { float off[3]; float scale[3]; } SfMagCal; /* mG, adimensionale */
+
+typedef struct {
+  float gz_rad_s; uint8_t gyro_ok;
+  float ax_g, ay_g; uint8_t acc_ok;
+  float mag_mg[3]; uint8_t mag_ok;
+  float rpm_l, rpm_r; uint8_t odo_ok;
+} SfInput;
+
+typedef struct {
+  SfConfig cfg;
+  SfMagCal cal;
+  float yaw, bias, rate;
+  uint8_t initialized, incoh_count, flags;
+} SfState;
+
+/** @brief Valori di default: kp 0.5, ki 0.0625, k_still 0.5, still_max 0.05,
+ *         ruota 0.065 m, carreggiata 0.14 m, campo 200..700 mG, incoh 0.3 rad/s per 15 passi. */
+void sf_default_config(SfConfig *c);
+
+/** @brief Azzera lo stato. cfg NULL = default; cal NULL = offset 0 e scala 1. */
+void sf_init(SfState *s, const SfConfig *cfg, const SfMagCal *cal);
+
+/** @brief Un passo del filtro (SF_DT_S). Azzera i flag e integra la rotazione. */
+void sf_step(SfState *s, const SfInput *in);
+
+/** @brief Riporta un angolo in (-pi, pi]. */
+float sf_wrap_pi(float a);
+
+/** @brief Yaw in centesimi di grado, -18000..18000, arrotondato. */
+int16_t sf_yaw_cdeg(const SfState *s);
+
+/** @brief Velocita' di rotazione in mrad/s, arrotondata e saturata a int16. */
+int16_t sf_yaw_rate_mrad_s(const SfState *s);
+
+#endif /* SENSOR_FUSION_H */
