@@ -53,6 +53,21 @@
 #define TEST_DURATION_MS 3000U
 #define TS_MS            10U
 
+/* ---- Sincronizzazione sinistro/destro (accoppiamento incrociato) ------- */
+/* 1 = i riferimenti dei due motori vengono corretti in base alla differenza
+ *     di posizione cumulativa, 0 = stesso riferimento REF per entrambi      */
+#define USE_SYNC        1
+/* Guadagno di sincronizzazione [impulsi/Ts per impulso di differenza].
+ * diff = pos_sx - pos_dx: la correzione K_SYNC*diff viene tolta al sinistro
+ * e aggiunta al destro, quindi la differenza si richiude con costante di
+ * tempo ~ 1/(2*K_SYNC) campioni = 10 Ts = 100 ms, piu' lenta dell'anello
+ * di velocita' (~60 ms) ma abbastanza rapida da non accumulare ritardo.
+ * Con REF = 7.5 imp/Ts, 20 impulsi di differenza (~7 gradi di ruota con
+ * 1056 imp/giro) correggono di 1 imp/Ts, cioe' ~13% del riferimento.      */
+#define K_SYNC          0.05f
+/* Correzione massima, in frazione del riferimento (0.30 = +/-30%)          */
+#define SYNC_MAX_FRAC   0.30f
+
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -152,12 +167,20 @@ int main(void)
   const float TS_SEC       = TS_MS / 1000.0f;
   const float REF_CNT_TS   = REF_CPS * TS_SEC;
 
-  /* !!! Guadagni ereditati dalla G0: DA RIDENTIFICARE con la Sabertooth !!! */
+  /* !!! Guadagni ereditati dalla G0: DA RIDENTIFICARE con la Sabertooth !!!
+   * Anche il feedforward di zona morta (FF_SX/FF_DX) va riverificato con la
+   * Sabertooth: le percentuali di spunto della G0 non valgono per forza qui. */
   const float KP_SX = 12.61f, KI_SX = 2.189f, FF_SX = 19.0f;
   const float KP_DX = 13.54f, KI_DX = 2.212f, FF_DX = 24.5f;
 
   float integ_sx = 0.0f, integ_dx = 0.0f;
   float u_sx = 0.0f, u_dx = 0.0f;
+
+  /* Posizione cumulativa con segno [impulsi] (1 giro ruota = 1056 impulsi) */
+  int32_t pos_sx = 0, pos_dx = 0;
+
+  /* Riferimenti di velocita' dei due motori [impulsi / Ts] */
+  float ref_sx = REF_CNT_TS, ref_dx = REF_CNT_TS;
 
   int16_t prev_cnt_sx = (int16_t)__HAL_TIM_GET_COUNTER(&HTIM_ENC_SX);
   int16_t prev_cnt_dx = (int16_t)__HAL_TIM_GET_COUNTER(&HTIM_ENC_DX);
@@ -170,7 +193,8 @@ int main(void)
 #else
   printf("START_CLOSED_LOOP\r\n");
 #endif
-  printf("t_ms,ref_cps,vel_sx_cps,vel_dx_cps,u_sx_pct,u_dx_pct\r\n");
+  printf("t_ms,ref_cps,vel_sx_cps,vel_dx_cps,u_sx_pct,u_dx_pct,"
+         "pos_sx,pos_dx,ref_sx_cps,ref_dx_cps\r\n");
 
   while ((HAL_GetTick() - t_start) < TEST_DURATION_MS)
   {
@@ -186,19 +210,51 @@ int main(void)
     prev_cnt_sx = cnt_sx;
     prev_cnt_dx = cnt_dx;
 
+    /* Posizione cumulativa: somma degli incrementi con segno */
+    pos_sx += (int32_t)meas_sx;
+    pos_dx += (int32_t)meas_dx;
+
 #if TEST_OPEN_LOOP
     /* 2. Gradino in anello aperto per identificare il nuovo modello */
     u_sx = USE_MOTOR_SX ? OL_STEP_PCT : 0.0f;
     u_dx = USE_MOTOR_DX ? OL_STEP_PCT : 0.0f;
 #else
-    /* 2. Errore [impulsi / Ts] */
-    float err_sx = REF_CNT_TS - meas_sx;
-    float err_dx = REF_CNT_TS - meas_dx;
+    /* 2. Riferimenti con sincronizzazione incrociata.
+     *    Se il destro resta indietro (diff > 0) il sinistro rallenta e il
+     *    destro accelera; viceversa se e' il sinistro a restare indietro. */
+#if USE_SYNC
+    float diff = (float)(pos_sx - pos_dx);
+    float corr = K_SYNC * diff;
+    float corr_max = SYNC_MAX_FRAC * fabsf(REF_CNT_TS);
+    if      (corr >  corr_max) corr =  corr_max;
+    else if (corr < -corr_max) corr = -corr_max;
+    ref_sx = REF_CNT_TS - corr;
+    ref_dx = REF_CNT_TS + corr;
+
+    /* Anti-windup tra i motori (marcia avanti). Di norma basta la
+     * correzione qui sopra: se il motore indietro e' saturo la differenza
+     * cresce finche' l'altro scende alla sua velocita'. Se pero' la
+     * correzione e' gia' al limite (+/-30%) e il motore indietro e' saturo
+     * (u del passo precedente al 100%), l'altro non deve comunque superare
+     * la velocita' reale del saturo. Il limite agisce solo a correzione
+     * piena, quindi non interviene all'avvio quando i due sono allineati. */
+    if (corr >=  corr_max && u_dx >= 100.0f && ref_sx > meas_dx)
+      ref_sx = (meas_dx > 0.0f) ? meas_dx : 0.0f;
+    if (corr <= -corr_max && u_sx >= 100.0f && ref_dx > meas_sx)
+      ref_dx = (meas_sx > 0.0f) ? meas_sx : 0.0f;
+#else
+    ref_sx = REF_CNT_TS;
+    ref_dx = REF_CNT_TS;
+#endif
+
+    /* Errore [impulsi / Ts] */
+    float err_sx = ref_sx - meas_sx;
+    float err_dx = ref_dx - meas_dx;
 
     /* 3. PI + feedforward zona morta (con segno del riferimento)
      *    + anti-windup a integrazione condizionata */
-    float ff_sx = (REF_CNT_TS > 0.0f) ? FF_SX : (REF_CNT_TS < 0.0f ? -FF_SX : 0.0f);
-    float ff_dx = (REF_CNT_TS > 0.0f) ? FF_DX : (REF_CNT_TS < 0.0f ? -FF_DX : 0.0f);
+    float ff_sx = (ref_sx > 0.0f) ? FF_SX : (ref_sx < 0.0f ? -FF_SX : 0.0f);
+    float ff_dx = (ref_dx > 0.0f) ? FF_DX : (ref_dx < 0.0f ? -FF_DX : 0.0f);
 
 #if USE_MOTOR_SX
     float cand_sx = integ_sx + KI_SX * err_sx;
@@ -230,8 +286,9 @@ int main(void)
 #endif
 
     /* 5. Telemetria CSV */
-    printf("%lu,%.0f,%.1f,%.1f,%.1f,%.1f\r\n",
-           now, REF_CPS, meas_sx / TS_SEC, meas_dx / TS_SEC, u_sx, u_dx);
+    printf("%lu,%.0f,%.1f,%.1f,%.1f,%.1f,%ld,%ld,%.1f,%.1f\r\n",
+           now, REF_CPS, meas_sx / TS_SEC, meas_dx / TS_SEC, u_sx, u_dx,
+           (long)pos_sx, (long)pos_dx, ref_sx / TS_SEC, ref_dx / TS_SEC);
   }
 
   /* Arresto sicuro */
