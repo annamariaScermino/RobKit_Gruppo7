@@ -52,6 +52,7 @@
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Middlewares/ST/STM32_Audio/Addons/PDM/Inc"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Device/ST/STM32H7xx/Include"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Include"/>
+									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/Common"/>
 								</option>
@@ -87,6 +88,7 @@
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Middlewares/ST/STM32_Audio/Addons/PDM/Inc"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Device/ST/STM32H7xx/Include"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Include"/>
+									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/Common"/>
 								</option>
@@ -185,6 +187,7 @@
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Middlewares/ST/STM32_Audio/Addons/PDM/Inc"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Device/ST/STM32H7xx/Include"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Include"/>
+									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/Common"/>
 								</option>
@@ -219,6 +222,7 @@
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Middlewares/ST/STM32_Audio/Addons/PDM/Inc"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Device/ST/STM32H7xx/Include"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository/STM32Cube_FW_H7_V1.13.1/Drivers/CMSIS/Include"/>
+									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lsm6dsv16bx"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/lis2mdl"/>
 									<listOptionValue builtIn="false" value="C:/Users/volzo/STM32Cube/Repository//Packs/STMicroelectronics/X-CUBE-MEMS1/13.1.0/Drivers/BSP/Components/Common"/>
 								</option>

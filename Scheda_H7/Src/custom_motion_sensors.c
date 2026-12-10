@@ -63,6 +63,9 @@ static CUSTOM_MOTION_SENSOR_Ctx_t MotionCtx[CUSTOM_MOTION_INSTANCES_NBR];
   * @{
   */
 
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+static int32_t LSM6DSV16BX_0_Probe(uint32_t Functions);
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
 static int32_t LIS2MDL_0_Probe(uint32_t Functions);
 #endif /* USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 */
@@ -94,6 +97,31 @@ int32_t CUSTOM_MOTION_SENSOR_Init(uint32_t Instance, uint32_t Functions)
 
   switch (Instance)
   {
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+    case CUSTOM_LSM6DSV16BX_0:
+      if (LSM6DSV16BX_0_Probe(Functions) != BSP_ERROR_NONE)
+      {
+        return BSP_ERROR_NO_INIT;
+      }
+      if (MotionDrv[Instance]->GetCapabilities(MotionCompObj[Instance], (void *)&cap) != BSP_ERROR_NONE)
+      {
+        return BSP_ERROR_UNKNOWN_COMPONENT;
+      }
+      if (cap.Acc == 1U)
+      {
+        component_functions |= MOTION_ACCELERO;
+      }
+      if (cap.Gyro == 1U)
+      {
+        component_functions |= MOTION_GYRO;
+      }
+      if (cap.Magneto == 1U)
+      {
+        component_functions |= MOTION_MAGNETO;
+      }
+      break;
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       if (LIS2MDL_0_Probe(Functions) != BSP_ERROR_NONE)
@@ -589,6 +617,97 @@ int32_t CUSTOM_MOTION_SENSOR_SetFullScale(uint32_t Instance, uint32_t Function, 
 /** @defgroup CUSTOM_MOTION_SENSOR_Private_Functions CUSTOM MOTION SENSOR Private Functions
   * @{
   */
+
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+/**
+  * @brief  Register Bus IOs for LSM6DSV16BX instance
+  * @param  Functions Motion sensor functions. Could be :
+  *         - MOTION_GYRO and/or MOTION_ACCELERO
+  * @retval BSP status
+  */
+static int32_t LSM6DSV16BX_0_Probe(uint32_t Functions)
+{
+  LSM6DSV16BX_IO_t            io_ctx;
+  uint8_t                     id;
+  static LSM6DSV16BX_Object_t lsm6dsv16bx_obj_0;
+  LSM6DSV16BX_Capabilities_t  cap;
+  int32_t                     ret = BSP_ERROR_NONE;
+
+  /* Configure the driver */
+  io_ctx.BusType     = LSM6DSV16BX_I2C_BUS; /* I2C */
+  io_ctx.Address     = LSM6DSV16BX_I2C_ADD_H; /* SA0 = VDD */
+  io_ctx.Init        = CUSTOM_LSM6DSV16BX_0_I2C_Init;
+  io_ctx.DeInit      = CUSTOM_LSM6DSV16BX_0_I2C_DeInit;
+  io_ctx.ReadReg     = CUSTOM_LSM6DSV16BX_0_I2C_ReadReg;
+  io_ctx.WriteReg    = CUSTOM_LSM6DSV16BX_0_I2C_WriteReg;
+  io_ctx.GetTick     = BSP_GetTick;
+  io_ctx.Delay       = HAL_Delay;
+
+  if (LSM6DSV16BX_RegisterBusIO(&lsm6dsv16bx_obj_0, &io_ctx) != LSM6DSV16BX_OK)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else if (LSM6DSV16BX_Set_Mem_Bank(&lsm6dsv16bx_obj_0, LSM6DSV16BX_MAIN_MEM_BANK) != LSM6DSV16BX_OK)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else if (LSM6DSV16BX_ReadID(&lsm6dsv16bx_obj_0, &id) != LSM6DSV16BX_OK)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else if (id != (uint8_t)LSM6DSV16BX_ID)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else
+  {
+    (void)LSM6DSV16BX_GetCapabilities(&lsm6dsv16bx_obj_0, &cap);
+    MotionCtx[CUSTOM_LSM6DSV16BX_0].Functions = ((uint32_t)cap.Gyro) | ((uint32_t)cap.Acc << 1) | ((uint32_t)cap.Magneto << 2);
+
+    MotionCompObj[CUSTOM_LSM6DSV16BX_0] = &lsm6dsv16bx_obj_0;
+    /* The second cast (void *) is added to bypass Misra R11.3 rule */
+    MotionDrv[CUSTOM_LSM6DSV16BX_0] = (MOTION_SENSOR_CommonDrv_t *)(void *)&LSM6DSV16BX_COMMON_Driver;
+
+    if ((ret == BSP_ERROR_NONE) && ((Functions & MOTION_GYRO) == MOTION_GYRO) && (cap.Gyro == 1U))
+    {
+      /* The second cast (void *) is added to bypass Misra R11.3 rule */
+      MotionFuncDrv[CUSTOM_LSM6DSV16BX_0][FunctionIndex[MOTION_GYRO]] = (MOTION_SENSOR_FuncDrv_t *)(
+                                                                         void *)&LSM6DSV16BX_GYRO_Driver;
+
+      if (MotionDrv[CUSTOM_LSM6DSV16BX_0]->Init(MotionCompObj[CUSTOM_LSM6DSV16BX_0]) != LSM6DSV16BX_OK)
+      {
+        ret = BSP_ERROR_COMPONENT_FAILURE;
+      }
+      else
+      {
+        ret = BSP_ERROR_NONE;
+      }
+    }
+    if ((ret == BSP_ERROR_NONE) && ((Functions & MOTION_ACCELERO) == MOTION_ACCELERO) && (cap.Acc == 1U))
+    {
+      /* The second cast (void *) is added to bypass Misra R11.3 rule */
+      MotionFuncDrv[CUSTOM_LSM6DSV16BX_0][FunctionIndex[MOTION_ACCELERO]] = (MOTION_SENSOR_FuncDrv_t *)(
+                                                                             void *)&LSM6DSV16BX_ACC_Driver;
+
+      if (MotionDrv[CUSTOM_LSM6DSV16BX_0]->Init(MotionCompObj[CUSTOM_LSM6DSV16BX_0]) != LSM6DSV16BX_OK)
+      {
+        ret = BSP_ERROR_COMPONENT_FAILURE;
+      }
+      else
+      {
+        ret = BSP_ERROR_NONE;
+      }
+    }
+    if ((ret == BSP_ERROR_NONE) && ((Functions & MOTION_MAGNETO) == MOTION_MAGNETO))
+    {
+      /* Return an error if the application try to initialize a function not supported by the component */
+      ret = BSP_ERROR_COMPONENT_FAILURE;
+    }
+  }
+
+  return ret;
+}
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
 /**
