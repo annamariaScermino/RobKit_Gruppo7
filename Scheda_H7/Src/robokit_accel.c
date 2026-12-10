@@ -14,6 +14,18 @@
 #define ROBOKIT_MG_TO_MPS2            0.00980665f
 #define ROBOKIT_RAD_TO_DEG            57.2957795131f
 
+
+/* Component object owned by robokit_imu; NULL before Robokit_Imu_Begin() */
+static LSM6DSV16BX_Object_t *dev(void)
+{
+  return Robokit_Imu_Dev();
+}
+
+static int32_t to_bsp(int32_t component_ret)
+{
+  return (component_ret == LSM6DSV16BX_OK) ? BSP_ERROR_NONE : BSP_ERROR_COMPONENT_FAILURE;
+}
+
 int32_t Robokit_Accel_Init(float odr_hz, int32_t fs_g)
 {
   int32_t ret;
@@ -26,13 +38,13 @@ int32_t Robokit_Accel_Init(float odr_hz, int32_t fs_g)
     return ret;
   }
 
-  ret = CUSTOM_MOTION_SENSOR_SetOutputDataRate(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO, target_odr);
+  ret = to_bsp(LSM6DSV16BX_ACC_SetOutputDataRate(dev(), target_odr));
   if (ret != BSP_ERROR_NONE)
   {
     return ret;
   }
 
-  return CUSTOM_MOTION_SENSOR_SetFullScale(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO, target_fs);
+  return to_bsp(LSM6DSV16BX_ACC_SetFullScale(dev(), target_fs));
 }
 
 int32_t Robokit_Accel_Enable(void)
@@ -44,12 +56,17 @@ int32_t Robokit_Accel_Enable(void)
     return ret;
   }
 
-  return CUSTOM_MOTION_SENSOR_Enable(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO);
+  return to_bsp(LSM6DSV16BX_ACC_Enable(dev()));
 }
 
 int32_t Robokit_Accel_Disable(void)
 {
-  return CUSTOM_MOTION_SENSOR_Disable(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+
+  return to_bsp(LSM6DSV16BX_ACC_Disable(dev()));
 }
 
 int32_t Robokit_Accel_IsDataReady(uint8_t *ready)
@@ -59,17 +76,36 @@ int32_t Robokit_Accel_IsDataReady(uint8_t *ready)
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_Get_DRDY_Status(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO, ready);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+
+  return to_bsp(LSM6DSV16BX_ACC_Get_DRDY_Status(dev(), ready));
 }
 
 int32_t Robokit_Accel_Read_mg(Robokit_AccelAxes_t *axes_mg)
 {
+  LSM6DSV16BX_Axes_t v;
+
   if (axes_mg == NULL)
   {
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_GetAxes(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO, axes_mg);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+  if (LSM6DSV16BX_ACC_GetAxes(dev(), &v) != LSM6DSV16BX_OK)
+  {
+    return BSP_ERROR_COMPONENT_FAILURE;
+  }
+
+  axes_mg->x = v.x;
+  axes_mg->y = v.y;
+  axes_mg->z = v.z;
+  return BSP_ERROR_NONE;
 }
 
 int32_t Robokit_Accel_Read_mps2(Robokit_AccelAxesF_t *axes_mps2)
@@ -96,12 +132,26 @@ int32_t Robokit_Accel_Read_mps2(Robokit_AccelAxesF_t *axes_mps2)
 
 int32_t Robokit_Accel_ReadRaw(Robokit_AccelRaw_t *raw)
 {
+  LSM6DSV16BX_AxesRaw_t v;
+
   if (raw == NULL)
   {
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_GetAxesRaw(CUSTOM_LSM6DSV16BX_0, MOTION_ACCELERO, raw);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+  if (LSM6DSV16BX_ACC_GetAxesRaw(dev(), &v) != LSM6DSV16BX_OK)
+  {
+    return BSP_ERROR_COMPONENT_FAILURE;
+  }
+
+  raw->x = v.x;
+  raw->y = v.y;
+  raw->z = v.z;
+  return BSP_ERROR_NONE;
 }
 
 int32_t Robokit_Accel_GetTiltDeg(const Robokit_AccelAxes_t *axes_mg,

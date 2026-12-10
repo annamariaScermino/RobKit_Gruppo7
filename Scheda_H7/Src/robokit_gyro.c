@@ -12,6 +12,18 @@
 #define ROBOKIT_GYRO_DEFAULT_FS_DPS  2000
 #define ROBOKIT_MDPS_TO_DPS          0.001f
 
+
+/* Component object owned by robokit_imu; NULL before Robokit_Imu_Begin() */
+static LSM6DSV16BX_Object_t *dev(void)
+{
+  return Robokit_Imu_Dev();
+}
+
+static int32_t to_bsp(int32_t component_ret)
+{
+  return (component_ret == LSM6DSV16BX_OK) ? BSP_ERROR_NONE : BSP_ERROR_COMPONENT_FAILURE;
+}
+
 int32_t Robokit_Gyro_Init(float odr_hz, int32_t fs_dps)
 {
   int32_t ret;
@@ -24,13 +36,13 @@ int32_t Robokit_Gyro_Init(float odr_hz, int32_t fs_dps)
     return ret;
   }
 
-  ret = CUSTOM_MOTION_SENSOR_SetOutputDataRate(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO, target_odr);
+  ret = to_bsp(LSM6DSV16BX_GYRO_SetOutputDataRate(dev(), target_odr));
   if (ret != BSP_ERROR_NONE)
   {
     return ret;
   }
 
-  return CUSTOM_MOTION_SENSOR_SetFullScale(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO, target_fs);
+  return to_bsp(LSM6DSV16BX_GYRO_SetFullScale(dev(), target_fs));
 }
 
 int32_t Robokit_Gyro_Enable(void)
@@ -42,12 +54,17 @@ int32_t Robokit_Gyro_Enable(void)
     return ret;
   }
 
-  return CUSTOM_MOTION_SENSOR_Enable(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO);
+  return to_bsp(LSM6DSV16BX_GYRO_Enable(dev()));
 }
 
 int32_t Robokit_Gyro_Disable(void)
 {
-  return CUSTOM_MOTION_SENSOR_Disable(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+
+  return to_bsp(LSM6DSV16BX_GYRO_Disable(dev()));
 }
 
 int32_t Robokit_Gyro_IsDataReady(uint8_t *ready)
@@ -57,17 +74,36 @@ int32_t Robokit_Gyro_IsDataReady(uint8_t *ready)
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_Get_DRDY_Status(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO, ready);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+
+  return to_bsp(LSM6DSV16BX_GYRO_Get_DRDY_Status(dev(), ready));
 }
 
 int32_t Robokit_Gyro_Read_mdps(Robokit_GyroAxes_t *axes_mdps)
 {
+  LSM6DSV16BX_Axes_t v;
+
   if (axes_mdps == NULL)
   {
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_GetAxes(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO, axes_mdps);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+  if (LSM6DSV16BX_GYRO_GetAxes(dev(), &v) != LSM6DSV16BX_OK)
+  {
+    return BSP_ERROR_COMPONENT_FAILURE;
+  }
+
+  axes_mdps->x = v.x;
+  axes_mdps->y = v.y;
+  axes_mdps->z = v.z;
+  return BSP_ERROR_NONE;
 }
 
 int32_t Robokit_Gyro_Read_dps(Robokit_GyroAxesF_t *axes_dps)
@@ -94,10 +130,24 @@ int32_t Robokit_Gyro_Read_dps(Robokit_GyroAxesF_t *axes_dps)
 
 int32_t Robokit_Gyro_ReadRaw(Robokit_GyroRaw_t *raw)
 {
+  LSM6DSV16BX_AxesRaw_t v;
+
   if (raw == NULL)
   {
     return BSP_ERROR_WRONG_PARAM;
   }
 
-  return CUSTOM_MOTION_SENSOR_GetAxesRaw(CUSTOM_LSM6DSV16BX_0, MOTION_GYRO, raw);
+  if (dev() == NULL)
+  {
+    return BSP_ERROR_NO_INIT;
+  }
+  if (LSM6DSV16BX_GYRO_GetAxesRaw(dev(), &v) != LSM6DSV16BX_OK)
+  {
+    return BSP_ERROR_COMPONENT_FAILURE;
+  }
+
+  raw->x = v.x;
+  raw->y = v.y;
+  raw->z = v.z;
+  return BSP_ERROR_NONE;
 }

@@ -620,35 +620,6 @@ int32_t CUSTOM_MOTION_SENSOR_SetFullScale(uint32_t Instance, uint32_t Function, 
 
 #if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
 /**
-  * @brief  Register the bus IOs and check WHO_AM_I at the address in io_ctx
-  * @param  pObj   LSM6DSV16BX object
-  * @param  io_ctx Bus IOs, Address included
-  * @retval BSP status
-  */
-static int32_t LSM6DSV16BX_0_CheckId(LSM6DSV16BX_Object_t *pObj, LSM6DSV16BX_IO_t *io_ctx)
-{
-  uint8_t id;
-
-  if (LSM6DSV16BX_RegisterBusIO(pObj, io_ctx) != LSM6DSV16BX_OK)
-  {
-    return BSP_ERROR_UNKNOWN_COMPONENT;
-  }
-  if (LSM6DSV16BX_Set_Mem_Bank(pObj, LSM6DSV16BX_MAIN_MEM_BANK) != LSM6DSV16BX_OK)
-  {
-    return BSP_ERROR_UNKNOWN_COMPONENT;
-  }
-  if (LSM6DSV16BX_ReadID(pObj, &id) != LSM6DSV16BX_OK)
-  {
-    return BSP_ERROR_UNKNOWN_COMPONENT;
-  }
-  if (id != (uint8_t)LSM6DSV16BX_ID)
-  {
-    return BSP_ERROR_UNKNOWN_COMPONENT;
-  }
-  return BSP_ERROR_NONE;
-}
-
-/**
   * @brief  Register Bus IOs for LSM6DSV16BX instance
   * @param  Functions Motion sensor functions. Could be :
   *         - MOTION_GYRO and/or MOTION_ACCELERO
@@ -657,6 +628,7 @@ static int32_t LSM6DSV16BX_0_CheckId(LSM6DSV16BX_Object_t *pObj, LSM6DSV16BX_IO_
 static int32_t LSM6DSV16BX_0_Probe(uint32_t Functions)
 {
   LSM6DSV16BX_IO_t            io_ctx;
+  uint8_t                     id;
   static LSM6DSV16BX_Object_t lsm6dsv16bx_obj_0;
   LSM6DSV16BX_Capabilities_t  cap;
   int32_t                     ret = BSP_ERROR_NONE;
@@ -671,17 +643,23 @@ static int32_t LSM6DSV16BX_0_Probe(uint32_t Functions)
   io_ctx.GetTick     = BSP_GetTick;
   io_ctx.Delay       = HAL_Delay;
 
-  /* SA0 level is not documented for the main board: try 0xD7 (SA0 = VDD), then 0xD5 (SA0 = GND) */
-  if (LSM6DSV16BX_0_CheckId(&lsm6dsv16bx_obj_0, &io_ctx) != BSP_ERROR_NONE)
+  if (LSM6DSV16BX_RegisterBusIO(&lsm6dsv16bx_obj_0, &io_ctx) != LSM6DSV16BX_OK)
   {
-    io_ctx.Address = LSM6DSV16BX_I2C_ADD_L;
-    if (LSM6DSV16BX_0_CheckId(&lsm6dsv16bx_obj_0, &io_ctx) != BSP_ERROR_NONE)
-    {
-      ret = BSP_ERROR_UNKNOWN_COMPONENT;
-    }
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
   }
-
-  if (ret == BSP_ERROR_NONE)
+  else if (LSM6DSV16BX_Set_Mem_Bank(&lsm6dsv16bx_obj_0, LSM6DSV16BX_MAIN_MEM_BANK) != LSM6DSV16BX_OK)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else if (LSM6DSV16BX_ReadID(&lsm6dsv16bx_obj_0, &id) != LSM6DSV16BX_OK)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else if (id != (uint8_t)LSM6DSV16BX_ID)
+  {
+    ret = BSP_ERROR_UNKNOWN_COMPONENT;
+  }
+  else
   {
     (void)LSM6DSV16BX_GetCapabilities(&lsm6dsv16bx_obj_0, &cap);
     MotionCtx[CUSTOM_LSM6DSV16BX_0].Functions = ((uint32_t)cap.Gyro) | ((uint32_t)cap.Acc << 1) | ((uint32_t)cap.Magneto << 2);

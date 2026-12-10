@@ -2,8 +2,8 @@
   ******************************************************************************
   * @file    robokit_gyro.h
   * @brief   Simplified isolated Gyroscope driver for STEVAL-ROBKIT1-1
-  *          (reuses ST BSP CUSTOM_MOTION_SENSOR & LSM6DSV16BX on I2C1,
-  *          common init in robokit_imu).
+  *          (LSM6DSV16BX on I2C1, component driver shared
+  *          through robokit_imu).
   ******************************************************************************
   */
 
