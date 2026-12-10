@@ -30,6 +30,10 @@ extern "C" {
 #include "custom_mems_conf.h"
 #include "motion_sensor.h"
 
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+#include "lsm6dsv16bx.h"
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
 #include "lis2mdl.h"
 #endif /* USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 */
@@ -50,8 +54,12 @@ extern "C" {
   * @{
   */
 
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+#define CUSTOM_LSM6DSV16BX_0 (0)
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
-#define CUSTOM_LIS2MDL_0 (0)
+#define CUSTOM_LIS2MDL_0 (1)
 #endif /* USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 */
 
 typedef struct
@@ -107,7 +115,7 @@ typedef struct
 #endif /* MOTION_MAGNETO */
 
 #define CUSTOM_MOTION_FUNCTIONS_NBR    3U
-#define CUSTOM_MOTION_INSTANCES_NBR    (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0)
+#define CUSTOM_MOTION_INSTANCES_NBR    (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 + USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0)
 
 #if (CUSTOM_MOTION_INSTANCES_NBR == 0)
 #error "No motion sensor instance has been selected"

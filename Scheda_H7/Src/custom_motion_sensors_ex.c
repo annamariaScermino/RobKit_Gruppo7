@@ -59,6 +59,20 @@ int32_t CUSTOM_MOTION_SENSOR_Read_Register(uint32_t Instance, uint8_t Reg, uint8
   switch (Instance)
   {
 
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+    case CUSTOM_LSM6DSV16BX_0:
+      if (LSM6DSV16BX_Read_Reg(MotionCompObj[Instance], Reg, Data) != BSP_ERROR_NONE)
+      {
+        ret = BSP_ERROR_COMPONENT_FAILURE;
+      }
+      else
+      {
+        ret = BSP_ERROR_NONE;
+      }
+      break;
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       if (LIS2MDL_Read_Reg(MotionCompObj[Instance], Reg, Data) != BSP_ERROR_NONE)
@@ -93,6 +107,20 @@ int32_t CUSTOM_MOTION_SENSOR_Write_Register(uint32_t Instance, uint8_t Reg, uint
 
   switch (Instance)
   {
+
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+    case CUSTOM_LSM6DSV16BX_0:
+      if (LSM6DSV16BX_Write_Reg(MotionCompObj[Instance], Reg, Data) != BSP_ERROR_NONE)
+      {
+        ret = BSP_ERROR_COMPONENT_FAILURE;
+      }
+      else
+      {
+        ret = BSP_ERROR_NONE;
+      }
+      break;
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -131,6 +159,38 @@ int32_t CUSTOM_MOTION_SENSOR_Get_DRDY_Status(uint32_t Instance, uint32_t Functio
 
   switch (Instance)
   {
+
+#if (USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 == 1)
+    case CUSTOM_LSM6DSV16BX_0:
+      if ((Function & MOTION_ACCELERO) == MOTION_ACCELERO)
+      {
+        if (LSM6DSV16BX_ACC_Get_DRDY_Status(MotionCompObj[Instance], Status) != BSP_ERROR_NONE)
+        {
+          ret = BSP_ERROR_COMPONENT_FAILURE;
+        }
+        else
+        {
+          ret = BSP_ERROR_NONE;
+        }
+      }
+      else if ((Function & MOTION_GYRO) == MOTION_GYRO)
+      {
+        if (LSM6DSV16BX_GYRO_Get_DRDY_Status(MotionCompObj[Instance], Status) != BSP_ERROR_NONE)
+        {
+          ret = BSP_ERROR_COMPONENT_FAILURE;
+        }
+        else
+        {
+          ret = BSP_ERROR_NONE;
+        }
+      }
+      else
+      {
+        ret = BSP_ERROR_COMPONENT_FAILURE;
+      }
+      break;
+#endif /* USE_CUSTOM_MOTION_SENSOR_LSM6DSV16BX_0 */
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -173,6 +233,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_Event_Status(uint32_t Instance, CUSTOM_MOTION_S
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -200,6 +261,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Free_Fall_Detection(uint32_t Instance, CUSTO
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -225,6 +287,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Free_Fall_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -253,6 +316,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Free_Fall_Threshold(uint32_t Instance, uint8_t 
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -280,6 +344,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Free_Fall_Duration(uint32_t Instance, uint8_t D
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -306,6 +371,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Pedometer(uint32_t Instance)
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -331,6 +397,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Pedometer(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -359,6 +426,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Pedometer_Threshold(uint32_t Instance, uint8_t 
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -384,6 +452,7 @@ int32_t CUSTOM_MOTION_SENSOR_Reset_Step_Counter(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -412,6 +481,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_Step_Count(uint32_t Instance, uint16_t *StepCou
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -439,6 +509,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Single_Tap_Detection(uint32_t Instance, CUST
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -464,6 +535,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Single_Tap_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -492,6 +564,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Double_Tap_Detection(uint32_t Instance, CUST
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -517,6 +590,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Double_Tap_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -545,6 +619,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Tap_Threshold(uint32_t Instance, uint8_t Thresh
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -571,6 +646,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Tap_Shock_Time(uint32_t Instance, uint8_t Time)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -599,6 +675,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Tap_Quiet_Time(uint32_t Instance, uint8_t Time)
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -625,6 +702,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Tap_Duration_Time(uint32_t Instance, uint8_t Ti
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -653,6 +731,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Tilt_Detection(uint32_t Instance, CUSTOM_MOT
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -678,6 +757,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Tilt_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -706,6 +786,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Wake_Up_Detection(uint32_t Instance, CUSTOM_
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -731,6 +812,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Wake_Up_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -759,6 +841,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Wake_Up_Threshold(uint32_t Instance, uint8_t Th
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -785,6 +868,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Wake_Up_Duration(uint32_t Instance, uint8_t Dur
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -813,6 +897,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_Inactivity_Detection(uint32_t Instance, CUST
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -838,6 +923,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_Inactivity_Detection(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -866,6 +952,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_Sleep_Duration(uint32_t Instance, uint8_t Durat
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -893,6 +980,7 @@ int32_t CUSTOM_MOTION_SENSOR_Enable_6D_Orientation(uint32_t Instance, CUSTOM_MOT
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -918,6 +1006,7 @@ int32_t CUSTOM_MOTION_SENSOR_Disable_6D_Orientation(uint32_t Instance)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -946,6 +1035,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_6D_Orientation_Threshold(uint32_t Instance, uin
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -972,6 +1062,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_XL(uint32_t Instance, uint8_t *x
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1000,6 +1091,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_XH(uint32_t Instance, uint8_t *x
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1026,6 +1118,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_YL(uint32_t Instance, uint8_t *y
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1054,6 +1147,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_YH(uint32_t Instance, uint8_t *y
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1080,6 +1174,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_ZL(uint32_t Instance, uint8_t *z
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1108,6 +1203,7 @@ int32_t CUSTOM_MOTION_SENSOR_Get_6D_Orientation_ZH(uint32_t Instance, uint8_t *z
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1135,6 +1231,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Num_Samples(uint32_t Instance, uint16_t *N
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1161,6 +1258,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Full_Status(uint32_t Instance, uint8_t *St
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1190,6 +1288,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_Decimation(uint32_t Instance, uint32_t Fun
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1216,6 +1315,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_ODR_Value(uint32_t Instance, float_t Odr)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1244,6 +1344,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_INT1_FIFO_Full(uint32_t Instance, uint8_t 
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1270,6 +1371,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_Watermark_Level(uint32_t Instance, uint16_
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1298,6 +1400,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_Stop_On_Fth(uint32_t Instance, uint8_t Sta
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1325,6 +1428,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_Mode(uint32_t Instance, uint8_t Mode)
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1351,6 +1455,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Pattern(uint32_t Instance, uint16_t *Patte
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1380,6 +1485,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Axis(uint32_t Instance, uint32_t Function,
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1408,6 +1514,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Set_BDR(uint32_t Instance, uint32_t Function, 
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1434,6 +1541,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Tag(uint32_t Instance, uint8_t *Tag)
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
@@ -1463,6 +1571,7 @@ int32_t CUSTOM_MOTION_SENSOR_FIFO_Get_Axes(uint32_t Instance, uint32_t Function,
   switch (Instance)
   {
 
+
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:
       ret = BSP_ERROR_COMPONENT_FAILURE;
@@ -1490,6 +1599,7 @@ int32_t CUSTOM_MOTION_SENSOR_Set_SelfTest(uint32_t Instance, uint32_t Function, 
 
   switch (Instance)
   {
+
 
 #if (USE_CUSTOM_MOTION_SENSOR_LIS2MDL_0 == 1)
     case CUSTOM_LIS2MDL_0:

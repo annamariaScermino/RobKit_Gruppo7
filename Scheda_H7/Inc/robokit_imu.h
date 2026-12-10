@@ -1,0 +1,83 @@
+/**
+  ******************************************************************************
+  * @file    robokit_imu.h
+  * @brief   Common init of the LSM6DSV16BX IMU (accelerometer + gyroscope)
+  *          on the STEVAL-ROBKIT1-1 main board, shared I2C1 (PB6/PB7).
+  *          CS on PD1 is driven high by MX_GPIO_Init (I2C mode).
+  *
+  *          robokit_accel and robokit_gyro both call Robokit_Imu_Begin():
+  *          the BSP probe runs only once, so initializing the gyroscope
+  *          does not power down the accelerometer again (and vice versa).
+  ******************************************************************************
+  */
+
+#ifndef ROBOKIT_IMU_H
+#define ROBOKIT_IMU_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdint.h>
+#include "custom_motion_sensors.h"
+#include "custom_motion_sensors_ex.h"
+
+/*
+ * Mapping from sensor axes (sx, sy, sz) to body axes (x forward, y left, z up),
+ * the same convention used by the yaw estimation.
+ * Identity by default: the board orientation is not given in UM3457, so it has
+ * to be checked on the rover:
+ *   - still and level: az ~ +1 g
+ *   - nose down:       ax < 0
+ *   - turning counter-clockwise seen from above: gz > 0
+ * To fix a different mounting change only these three macros, e.g. rotated by
+ * 90 degrees: X = (sy), Y = (-(sx)), Z = (sz).
+ */
+#ifndef ROBOKIT_IMU_BODY_X
+#define ROBOKIT_IMU_BODY_X(sx, sy, sz)  (sx)
+#endif
+#ifndef ROBOKIT_IMU_BODY_Y
+#define ROBOKIT_IMU_BODY_Y(sx, sy, sz)  (sy)
+#endif
+#ifndef ROBOKIT_IMU_BODY_Z
+#define ROBOKIT_IMU_BODY_Z(sx, sy, sz)  (sz)
+#endif
+
+/**
+  * @brief IMU sample in the body frame.
+  */
+typedef struct
+{
+  float gx_rad_s;
+  float gy_rad_s;
+  float gz_rad_s;
+  float ax_g;
+  float ay_g;
+  float az_g;
+} Robokit_ImuBody_t;
+
+/**
+  * @brief  Probe the LSM6DSV16BX and enable accelerometer and gyroscope.
+  *         Does nothing if it has already succeeded.
+  * @retval BSP_ERROR_NONE (0) on success, negative BSP error code otherwise.
+  */
+int32_t Robokit_Imu_Begin(void);
+
+/**
+  * @brief  1 after a successful Robokit_Imu_Begin(), 0 otherwise.
+  */
+uint8_t Robokit_Imu_IsReady(void);
+
+/**
+  * @brief  Read gyroscope and accelerometer and convert them to the body frame
+  *         (rad/s and g), ready for the yaw estimation inputs.
+  * @param  out Pointer to output structure.
+  * @retval BSP_ERROR_NONE (0) on success, negative BSP error code otherwise.
+  */
+int32_t Robokit_Imu_ReadBody(Robokit_ImuBody_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ROBOKIT_IMU_H */
