@@ -55,6 +55,8 @@ static void can_g4_receive(void)
 {
   FDCAN_RxHeaderTypeDef hdr;
   uint8_t data[CAN_COMM_DLC];
+  CanRemoteCmd rem;
+  CanMotorStatus mst;
 
   while (HAL_FDCAN_GetRxFifoFillLevel(&hfdcan1, FDCAN_RX_FIFO0) > 0u)
   {
@@ -69,9 +71,19 @@ static void can_g4_receive(void)
     }
     switch (hdr.Identifier)
     {
+      case CAN_ID_STOP:      can_seq_update((CanSeqTrack *)&g_can_stats.stop, can_comm_seq(data)); break;
       case CAN_ID_HB_H7:     can_seq_update((CanSeqTrack *)&g_can_stats.hb_h7, can_comm_seq(data)); break;
       case CAN_ID_MOTOR_CMD: can_seq_update((CanSeqTrack *)&g_can_stats.motor_cmd, can_comm_seq(data)); break;
-      case CAN_ID_G0_STATUS: can_seq_update((CanSeqTrack *)&g_can_stats.g0_status, can_comm_seq(data)); break;
+      case CAN_ID_REMOTE_CMD:
+        can_seq_update((CanSeqTrack *)&g_can_stats.remote, can_comm_seq(data));
+        can_comm_unpack_remote(data, &rem);
+        g_can_stats.remote_flag = rem.flag;
+        break;
+      case CAN_ID_MOTOR_STATUS:
+        can_seq_update((CanSeqTrack *)&g_can_stats.motor_st, can_comm_seq(data));
+        can_comm_unpack_motor_status(data, &mst);
+        g_can_stats.motor_flag = mst.flag;
+        break;
       case CAN_ID_HB_G4:     can_seq_update((CanSeqTrack *)&g_can_stats.hb_g4_loop, can_comm_seq(data)); break;
       default:               g_can_stats.rx_other++; break;
     }

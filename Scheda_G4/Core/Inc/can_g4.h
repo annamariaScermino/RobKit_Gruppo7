@@ -1,7 +1,7 @@
 /**
  * @file    can_g4.h
  * @brief   CAN del G4 (FDCAN1): manda 0x021 ogni 20 ms e riceve
- *          0x020, 0x030, 0x050 contando frame ricevuti e persi.
+ *          0x010, 0x020, 0x030, 0x040, 0x050 contando frame ricevuti e persi.
  *
  * I contatori si guardano col debugger (Live Watch) su g_can_stats.
  * Se si definisce CAN_G4_LOOPBACK il G4 parla da solo con se stesso:
@@ -18,8 +18,10 @@
 typedef struct
 {
   CanSeqTrack hb_h7;       /**< 0x020 */
+  CanSeqTrack stop;        /**< 0x010 */
   CanSeqTrack motor_cmd;   /**< 0x030 */
-  CanSeqTrack g0_status;   /**< 0x050 */
+  CanSeqTrack remote;      /**< 0x040 */
+  CanSeqTrack motor_st;    /**< 0x050 */
   CanSeqTrack hb_g4_loop;  /**< 0x021, solo in loopback */
   uint32_t tx_ok;
   uint32_t tx_fail;        /**< coda di invio piena */
@@ -27,6 +29,8 @@ typedef struct
   uint32_t bus_off;        /**< volte in cui il CAN si è bloccato ed è ripartito */
   uint8_t  tec;            /**< errori in trasmissione (0 = tutto ok) */
   uint8_t  rec;            /**< errori in ricezione (0 = tutto ok) */
+  uint8_t  remote_flag;    /**< B4 dell'ultimo 0x040 (bit0 = radiocomando collegato) */
+  uint8_t  motor_flag;     /**< B4 dell'ultimo 0x050 (stop, timeout comandi) */
 } CanG4Stats;
 
 extern volatile CanG4Stats g_can_stats;

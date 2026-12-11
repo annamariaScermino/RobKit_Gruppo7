@@ -3,8 +3,9 @@
  * @brief   H7: macchina a stati della comunicazione CAN (MCP2515 su SPI5).
  *
  * Ogni 20 ms invia l'heartbeat 0x020 e il comando 0x030 (velocità 0, ENABLE 0),
- * riceve 0x021 dal G4 e 0x050 dal G0 (tramite ESP32) e misura il tempo di
- * andata e ritorno H7 -> G0 -> H7 grazie all'eco del seq nel byte B5 di 0x050.
+ * riceve 0x021 dal G4, 0x040 dal radiocomando (tramite ESP32) e 0x050 dalla
+ * G40 motori, e misura il tempo di andata e ritorno H7 -> G40 -> H7 grazie
+ * all'eco del seq nel byte B5 di 0x050.
  * I contatori si guardano col debugger (Live Watch) su g_h7_stats.
  * Con CAN_H7_LOOPBACK definito l'MCP2515 riceve i propri frame (prova da solo).
  */
@@ -17,7 +18,8 @@
 typedef struct
 {
   CanSeqTrack hb_g4;        /**< 0x021 */
-  CanSeqTrack g0_status;    /**< 0x050 */
+  CanSeqTrack remote;       /**< 0x040 */
+  CanSeqTrack motor_st;     /**< 0x050 */
   CanSeqTrack hb_h7_loop;   /**< 0x020, solo in loopback */
   uint32_t tx_ok;
   uint32_t tx_busy;         /**< buffer di trasmissione ancora occupato */
@@ -33,6 +35,8 @@ typedef struct
   uint32_t rtt_max_us;
   uint32_t rtt_sum_us;      /**< media = rtt_sum_us / rtt_count */
   uint32_t rtt_mismatch;    /**< eco diversa dall'ultimo 0x030 inviato */
+  CanRemoteCmd   remote_last;  /**< ultimo 0x040 (joystick e pulsanti) */
+  CanMotorStatus motor_last;   /**< ultimo 0x050 (velocità misurate e flag) */
 } H7CommStats;
 
 extern volatile H7CommStats g_h7_stats;

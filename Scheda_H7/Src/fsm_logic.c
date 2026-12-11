@@ -21,9 +21,6 @@
 #define ERROR_RETRY_MS   100u
 #define H7_MODE_INIT     0x00u
 #define MASTER_ID_H7     0x01u
-#define B_MASTER_ID      5u
-#define B_ECHO           5u    /* in 0x050: seq del 0x030 a cui il G0 risponde */
-#define B_SEQ            6u
 #define TXB_HB           0u    /* buffer di trasmissione dell'heartbeat */
 #define TXB_CMD          1u    /* buffer di trasmissione del comando */
 #define MAX_RX_PER_STEP  8u
@@ -64,16 +61,15 @@ static void go_error(void)
 static void send_frames(void)
 {
   uint8_t data[CAN_COMM_DLC] = {0};
+  CanMotorCmd cmd = {0, 0, 0u, MASTER_ID_H7};
 
   k++;
   can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
   if (mcp2515_send(TXB_HB, CAN_ID_HB_H7, data) == MCP2515_OK) { g_h7_stats.tx_ok++; }
   else                                                       { g_h7_stats.tx_busy++; }
 
-  /* 0x030: v_L = v_R = 0, flag = 0 (ENABLE spento), CRC in B7 lasciato a 0 */
-  data[0] = data[1] = data[2] = data[3] = data[4] = data[7] = 0u;
-  data[B_MASTER_ID] = MASTER_ID_H7;
-  data[B_SEQ] = cmd_seq;
+  /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC in B7 lasciato a 0 */
+  can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
   if (mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data) == MCP2515_OK)
   {
     g_h7_stats.tx_ok++;
@@ -88,11 +84,11 @@ static void send_frames(void)
 }
 
 /* Tempo tra la partenza del 0x030 e la risposta 0x050 con la stessa eco. */
-static void measure_rtt(const uint8_t data[8])
+static void measure_rtt(uint8_t echo)
 {
   uint32_t us;
 
-  if (data[B_ECHO] != last_cmd_seq)
+  if (echo != last_cmd_seq)
   {
     g_h7_stats.rtt_mismatch++;
     return;
@@ -134,9 +130,14 @@ static uint8_t receive_frames(void)
       case CAN_ID_HB_G4:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_g4, can_comm_seq(data));
         break;
-      case CAN_ID_G0_STATUS:
-        can_seq_update((CanSeqTrack *)&g_h7_stats.g0_status, can_comm_seq(data));
-        measure_rtt(data);
+      case CAN_ID_REMOTE_CMD:
+        can_seq_update((CanSeqTrack *)&g_h7_stats.remote, can_comm_seq(data));
+        can_comm_unpack_remote(data, (CanRemoteCmd *)&g_h7_stats.remote_last);
+        break;
+      case CAN_ID_MOTOR_STATUS:
+        can_seq_update((CanSeqTrack *)&g_h7_stats.motor_st, can_comm_seq(data));
+        can_comm_unpack_motor_status(data, (CanMotorStatus *)&g_h7_stats.motor_last);
+        measure_rtt(g_h7_stats.motor_last.echo);
         break;
       case CAN_ID_HB_H7:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_h7_loop, can_comm_seq(data));

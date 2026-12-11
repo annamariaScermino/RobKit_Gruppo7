@@ -3,7 +3,7 @@
  * @brief   Test di can_comm, si eseguono sul PC (non sulla scheda).
  *
  * Dalla cartella Scheda_G4:
- *   clang -std=c99 -ICore/Inc Tests/test_can_comm.c Core/Src/can_comm.c -o test_can_comm.exe
+ *   gcc -std=c99 -Wall -Wextra -ICore/Inc Tests/test_can_comm.c Core/Src/can_comm.c -o test_can_comm.exe
  *   ./test_can_comm.exe      -> deve stampare "ALL PASS"
  */
 #include <stdio.h>
@@ -28,6 +28,81 @@ static void test_pack_hb(void)
   can_comm_pack_hb(out, 7u, 200u, 0x00u);
   CHECK(memcmp(out, expected, 8) == 0);
   CHECK(can_comm_seq(out) == 200u);
+}
+
+static void test_ids_priority(void)
+{
+  /* ID più basso vince l'arbitraggio: lo stop deve passare per primo */
+  CHECK(CAN_ID_STOP < CAN_ID_HB_H7);
+  CHECK(CAN_ID_HB_G4 < CAN_ID_MOTOR_CMD);
+  CHECK(CAN_ID_MOTOR_CMD < CAN_ID_REMOTE_CMD);
+  CHECK(CAN_ID_REMOTE_CMD < CAN_ID_MOTOR_STATUS);
+}
+
+static void test_pack_motor_cmd(void)
+{
+  uint8_t out[8];
+  CanMotorCmd c = {1506, -300, CAN_CMD_FLAG_ENABLE, 0x01u};
+  CanMotorCmd r;
+  /* 1506 = 0x05E2, -300 = 0xFED4 */
+  const uint8_t expected[8] = {0xE2, 0x05, 0xD4, 0xFE, 0x01, 0x01, 9, 0};
+  memset(out, 0xFF, sizeof out);
+  can_comm_pack_motor_cmd(out, &c, 9u);
+  CHECK(memcmp(out, expected, 8) == 0);
+  CHECK(can_comm_seq(out) == 9u);
+  can_comm_unpack_motor_cmd(out, &r);
+  CHECK(r.v_sx == 1506);
+  CHECK(r.v_dx == -300);
+  CHECK(r.flag == CAN_CMD_FLAG_ENABLE);
+  CHECK(r.master_id == 0x01u);
+}
+
+static void test_motor_cmd_limits(void)
+{
+  uint8_t out[8];
+  CanMotorCmd c = {INT16_MIN, INT16_MAX, 0u, 0u};
+  CanMotorCmd r;
+  can_comm_pack_motor_cmd(out, &c, 0u);
+  can_comm_unpack_motor_cmd(out, &r);
+  CHECK(r.v_sx == INT16_MIN);
+  CHECK(r.v_dx == INT16_MAX);
+}
+
+static void test_pack_remote(void)
+{
+  uint8_t out[8];
+  CanRemoteCmd c = {-100, 100, 0, -1,
+                    (uint8_t)(CAN_REM_FLAG_LINK_OK | CAN_REM_FLAG_J2_SW | (0x05u << CAN_REM_FLAG_BTN_SHIFT)),
+                    0x02u, 3u};
+  CanRemoteCmd r;
+  const uint8_t expected[8] = {0x9C, 0x64, 0x00, 0xFF, 0x2D, 0x02, 77, 3};
+  can_comm_pack_remote(out, &c, 77u);
+  CHECK(memcmp(out, expected, 8) == 0);
+  CHECK(can_comm_seq(out) == 77u);
+  can_comm_unpack_remote(out, &r);
+  CHECK(r.j1_x == -100);
+  CHECK(r.j1_y == 100);
+  CHECK(r.j2_y == -1);
+  CHECK((r.flag & CAN_REM_FLAG_LINK_OK) != 0u);
+  CHECK((r.flag & 0x80u) == 0u);   /* bit7 libero per la parità */
+  CHECK(r.btn_events == 0x02u);
+  CHECK(r.age_10ms == 3u);
+}
+
+static void test_pack_motor_status(void)
+{
+  uint8_t out[8];
+  CanMotorStatus s = {-1, 256, (uint8_t)(CAN_MST_FLAG_STOP | CAN_MST_FLAG_TIMEOUT), 41u};
+  CanMotorStatus r;
+  const uint8_t expected[8] = {0xFF, 0xFF, 0x00, 0x01, 0x06, 41, 200, 0};
+  memset(out, 0xFF, sizeof out);
+  can_comm_pack_motor_status(out, &s, 200u);
+  CHECK(memcmp(out, expected, 8) == 0);
+  can_comm_unpack_motor_status(out, &r);
+  CHECK(r.vel_sx == -1);
+  CHECK(r.vel_dx == 256);
+  CHECK(r.flag == (CAN_MST_FLAG_STOP | CAN_MST_FLAG_TIMEOUT));
+  CHECK(r.echo == 41u);
 }
 
 static void test_first_frame_counts_no_loss(void)
@@ -88,6 +163,11 @@ static void test_repeated_seq_is_duplicate(void)
 int main(void)
 {
   test_pack_hb();
+  test_ids_priority();
+  test_pack_motor_cmd();
+  test_motor_cmd_limits();
+  test_pack_remote();
+  test_pack_motor_status();
   test_first_frame_counts_no_loss();
   test_consecutive_no_loss();
   test_gap_counts_lost();
