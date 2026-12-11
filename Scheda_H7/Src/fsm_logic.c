@@ -25,6 +25,23 @@
 #define TXB_CMD          1u    /* buffer di trasmissione del comando */
 #define MAX_RX_PER_STEP  8u
 
+/*
+ * Prove al banco (docs/test_can.md). CAN_HW_TEST:
+ *   0 normale: 0x030 con v = 0 ed ENABLE spento
+ *   1 motori:  ENABLE acceso, gradini di velocità (ruote sollevate!)
+ *   2 CRC:     motori come 1, un 0x030 ogni CAN_TEST_BAD_EVERY con B7 sbagliato
+ *   3 stop:    motori come 1, uno 0x010 ogni 5 s e riarmo dopo 1 s
+ *   4 timeout: motori come 1, niente 0x030 per 1 s ogni 5 s
+ */
+#ifndef CAN_HW_TEST
+#define CAN_HW_TEST          0
+#endif
+#define CAN_TEST_V_IMP_S     300     /* velocità di prova [impulsi/s] */
+#define CAN_TEST_BAD_EVERY   50u     /* 1 frame corrotto ogni 50 (1 s) */
+#define CAN_TEST_CYCLE_MS    5000u
+#define CAN_TEST_EVENT_MS    1000u
+#define TXB_STOP             2u      /* terzo buffer dell'MCP2515 */
+
 #ifdef CAN_H7_LOOPBACK
 #define LOOPBACK 1u
 #else
@@ -42,6 +59,9 @@ static uint8_t  cmd_seq;
 static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
+#if CAN_HW_TEST != 0
+static uint8_t  stop_seq;
+#endif
 
 /* Contatore di cicli del core (DWT): serve a misurare tempi in microsecondi. */
 static void cycle_counter_start(void)
@@ -58,10 +78,57 @@ static void go_error(void)
   state = ST_ERROR;
 }
 
+#if CAN_HW_TEST != 0
+/*
+ * Riferimenti di prova: 3 s fermo, 3 s avanti, 3 s indietro, 3 s ruote
+ * opposte. In 3 e 4 il ciclo è da 5 s: nel secondo finale c'è l'evento.
+ * Ritorna 0 se in questo giro lo 0x030 non va mandato (prova 4).
+ */
+static uint8_t test_cmd(CanMotorCmd *cmd, uint32_t now)
+{
+  uint32_t phase = (now / 3000u) % 4u;
+  uint32_t t = now % CAN_TEST_CYCLE_MS;
+  uint8_t data[CAN_COMM_DLC];
+
+  cmd->flag = CAN_CMD_FLAG_ENABLE;
+  cmd->v_sx = (phase == 1u) ? CAN_TEST_V_IMP_S : ((phase == 0u) ? 0 : -CAN_TEST_V_IMP_S);
+  cmd->v_dx = (phase == 3u) ? CAN_TEST_V_IMP_S : cmd->v_sx;
+
+#if CAN_HW_TEST == 3
+  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
+  {
+    if (t < (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + PERIOD_MS))
+    {
+      can_comm_pack_stop(data, 0x01u, MASTER_ID_H7, stop_seq++);   /* causa 1 = prova */
+      (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, data);
+    }
+    cmd->flag = 0u;   /* ENABLE spento: è il riarmo, la G40 riparte dopo */
+  }
+#elif CAN_HW_TEST == 4
+  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
+  {
+    return 0u;
+  }
+#endif
+  (void)data;
+  (void)t;
+  return 1u;
+}
+#endif
+
 static void send_frames(void)
 {
   uint8_t data[CAN_COMM_DLC] = {0};
   CanMotorCmd cmd = {0, 0, 0u, MASTER_ID_H7};
+#if CAN_HW_TEST != 0
+  if (test_cmd(&cmd, HAL_GetTick()) == 0u)
+  {
+    k++;
+    can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
+    (void)mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
+    return;
+  }
+#endif
 
   k++;
   can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
@@ -70,6 +137,12 @@ static void send_frames(void)
 
   /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC-8 in B7 */
   can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
+#if CAN_HW_TEST == 2
+  if ((cmd_seq % CAN_TEST_BAD_EVERY) == 0u)
+  {
+    data[CAN_COMM_B_CRC] ^= 0x5Au;   /* CRC sbagliato di proposito */
+  }
+#endif
   if (mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data) == MCP2515_OK)
   {
     g_h7_stats.tx_ok++;

@@ -146,6 +146,37 @@ static void test_crc_detects_single_bit(void)
   CHECK(can_comm_crc_ok(CAN_ID_MOTOR_CMD, out) == 1u);
 }
 
+/* Tutti gli errori su 2 e 3 bit dei 64 bit del frame devono essere visti */
+static void flip(uint8_t *d, uint32_t b) { d[b / 8u] ^= (uint8_t)(1u << (b % 8u)); }
+
+static void test_crc_detects_two_and_three_bits(void)
+{
+  uint8_t out[8];
+  CanMotorStatus s = {-1200, 845, CAN_MST_FLAG_ENABLE, 77u};
+  uint32_t a, b, c, missed = 0u, tried = 0u;
+  can_comm_pack_motor_status(out, &s, 5u);
+  for (a = 0u; a < 64u; a++)
+  {
+    for (b = a + 1u; b < 64u; b++)
+    {
+      flip(out, a); flip(out, b);
+      tried++;
+      if (can_comm_crc_ok(CAN_ID_MOTOR_STATUS, out) != 0u) { missed++; }
+      for (c = b + 1u; c < 64u; c++)
+      {
+        flip(out, c);
+        tried++;
+        if (can_comm_crc_ok(CAN_ID_MOTOR_STATUS, out) != 0u) { missed++; }
+        flip(out, c);
+      }
+      flip(out, a); flip(out, b);
+    }
+  }
+  CHECK(tried == 2016u + 41664u);
+  CHECK(missed == 0u);
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_STATUS, out) == 1u);
+}
+
 /* Stesso payload sotto un altro ID: scartato */
 static void test_crc_detects_wrong_id(void)
 {
@@ -223,6 +254,7 @@ int main(void)
   test_crc8_check_value();
   test_pack_stop();
   test_crc_detects_single_bit();
+  test_crc_detects_two_and_three_bits();
   test_crc_detects_wrong_id();
   test_first_frame_counts_no_loss();
   test_consecutive_no_loss();

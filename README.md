@@ -74,16 +74,7 @@ La G40 mette i riferimenti a 0 se:
 In `Scheda_G40/Core/Src/main.c`, `USE_CAN_REF` a 1 prende i riferimenti dal
 CAN; a 0 torna la sequenza a gradini di prova (lo stato 0x050 parte comunque).
 
-### Test sul PC
+### Test
 
-Dalla cartella `Scheda_G4`:
-
-```
-gcc -std=c99 -Wall -Wextra -ICore/Inc Tests/test_can_comm.c Core/Src/can_comm.c -o test_can_comm.exe
-./test_can_comm.exe
-
-gcc -std=c99 -Wall -Wextra -ITests/stub_g40 -I../Scheda_G40/Core/Inc Tests/test_can_g40.c ../Scheda_G40/Core/Src/can_g40.c ../Scheda_G40/Core/Src/can_comm.c -o test_can_g40.exe
-./test_can_g40.exe
-```
-
-Entrambi devono stampare `ALL PASS`.
+Test software sul PC: `sh Scheda_G4/Tests/run_tests.sh` (deve stampare
+`TUTTI I TEST PASSATI`). Prove hardware al banco: `docs/test_can.md`.
