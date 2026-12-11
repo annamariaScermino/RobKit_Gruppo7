@@ -7,7 +7,8 @@
  *
  * Riferimenti a 0 se:
  * - arriva 0x010: resta fermo finché il master non manda un 0x030 con
- *   ENABLE a 0 (riarmo), poi riparte col primo 0x030 con ENABLE a 1;
+ *   REARM a 1 ed ENABLE a 0 (riarmo), poi riparte col primo 0x030 con
+ *   ENABLE a 1;
  * - il 0x030 ha ENABLE a 0;
  * - non arriva un 0x030 da CAN_G40_CMD_TIMEOUT_MS.
  *
@@ -55,5 +56,8 @@ void CanG40_Poll(uint32_t now_ms, float vel_sx, float vel_dx);
 /** Riferimenti da usare nel PI [impulsi/s], 0 se fermo. */
 float CanG40_RefSx(void);
 float CanG40_RefDx(void);
+
+/** 1 se i motori possono girare (ENABLE, niente stop, niente timeout). */
+uint8_t CanG40_MotorsEnabled(void);
 
 #endif /* CAN_G40_H */

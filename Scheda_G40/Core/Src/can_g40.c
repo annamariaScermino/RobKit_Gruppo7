@@ -9,7 +9,7 @@ volatile CanG40Stats g_can_g40_stats;
 
 static float    s_ref_sx;
 static float    s_ref_dx;
-static uint8_t  s_stop;          /* 1 dopo uno 0x010, fino al riarmo */
+static uint8_t  s_stop;          /* 1 dopo uno 0x010, fino al riarmo (REARM) */
 static uint8_t  s_enable;        /* ENABLE dell'ultimo 0x030 accettato */
 static uint8_t  s_timeout = 1u;  /* all'avvio nessun comando: fermo */
 static uint8_t  s_cmd_seen;
@@ -79,7 +79,10 @@ static void handle_cmd(const uint8_t data[8], uint32_t now_ms)
 
   if ((c.flag & CAN_CMD_FLAG_ENABLE) == 0u)
   {
-    s_stop = 0u;      /* ENABLE a 0: il master ha visto lo stop, si riarma */
+    if ((c.flag & CAN_CMD_FLAG_REARM) != 0u)
+    {
+      s_stop = 0u;    /* riarmo esplicito del master */
+    }
     s_enable = 0u;
     motors_off();
   }
@@ -219,9 +222,11 @@ static void can_g40_check_errors(void)
   }
   if ((HAL_FDCAN_GetProtocolStatus(&hfdcan2, &ps) == HAL_OK) && (ps.BusOff != 0u))
   {
-    g_can_g40_stats.bus_off++;
-    (void)HAL_FDCAN_Stop(&hfdcan2);
-    can_g40_start();
+    g_can_g40_stats.bus_off++;   /* sale a ogni giro finché il bus resta in errore */
+    if (HAL_FDCAN_Stop(&hfdcan2) == HAL_OK)
+    {
+      can_g40_start();
+    }
   }
 }
 
@@ -253,4 +258,9 @@ float CanG40_RefSx(void)
 float CanG40_RefDx(void)
 {
   return s_ref_dx;
+}
+
+uint8_t CanG40_MotorsEnabled(void)
+{
+  return ((s_enable != 0u) && (s_stop == 0u) && (s_timeout == 0u)) ? 1u : 0u;
 }

@@ -29,15 +29,18 @@ per la parità.
 
 | ID | Nome | Da -> a | Periodo | B0 | B1 | B2 | B3 | B4 | B5 | B6 | B7 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 0x010 | stop | supervisore (H7, o G4 se l'H7 è morta) -> G40 | a evento | causa | 0 | 0 | 0 | 0 | id mittente | seq | CRC |
+| 0x010 | stop | supervisore (H7, o G4 se l'H7 è morta)* -> G40 | a evento | causa | 0 | 0 | 0 | 0 | id mittente | seq | CRC |
 | 0x020 | heartbeat H7 | H7 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
 | 0x021 | heartbeat G4 | G4 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
 | 0x030 | comando motori | H7 -> G40 | 20 ms | v_sx L | v_sx H | v_dx L | v_dx H | flag | id master | seq | CRC |
 | 0x040 | radiocomando | ESP32 -> H7, G4 | 20 ms | j1_x | j1_y | j2_x | j2_y | flag | eventi pulsanti | seq | età ESP-NOW |
 | 0x050 | stato motori | G40 -> H7, G4 | dopo ogni 0x030, almeno ogni 20 ms | vel_sx L | vel_sx H | vel_dx L | vel_dx H | flag | eco seq 0x030 | seq | CRC |
 
+- **0x010**: (*) previsto dal progetto; per ora lo manda solo l'H7 nella prova
+  `CAN_HW_TEST` 3. Il passaggio alla G4 quando l'H7 è morta è da fare.
 - **0x030**: v_sx, v_dx riferimenti di velocità in impulsi/s (int16, la G40
   limita a ±1506). Flag bit0 = ENABLE: a 0 i motori restano fermi.
+  Flag bit1 = REARM: con ENABLE a 0 cancella uno stop 0x010.
 - **0x040**: assi in percento (int8, -100..+100). Flag bit0 = LINK_OK
   (pacchetto ESP-NOW arrivato da meno di 100 ms), bit1 = J1_SW, bit2 = J2_SW,
   bit3..5 = BTN1..BTN3 premuti. B5 bit0..2 = pressioni di BTN1..BTN3 dall'ultimo
@@ -65,11 +68,16 @@ Gli scarti si contano in `crc_err`.
 
 ### Sicurezza della G40
 
-La G40 mette i riferimenti a 0 se:
+La G40 ferma i motori (PWM a 0 e integrali del PI azzerati) se:
 - arriva uno 0x010: resta ferma finché il master non manda uno 0x030 con
-  ENABLE a 0 (riarmo), poi riparte col primo 0x030 con ENABLE a 1;
+  REARM a 1 ed ENABLE a 0 (riarmo esplicito, dopo che il supervisore ha visto
+  STOP nello 0x050), poi riparte col primo 0x030 con ENABLE a 1. Un 0x030
+  normale con ENABLE a 0 non cancella lo stop;
 - lo 0x030 ha ENABLE a 0;
 - non arriva uno 0x030 da 200 ms (anche all'accensione).
+
+In caso di errore grave (`Error_Handler`) manda al Sabertooth il byte 0, che
+ferma tutti e due i motori.
 
 In `Scheda_G40/Core/Src/main.c`, `USE_CAN_REF` a 1 prende i riferimenti dal
 CAN; a 0 torna la sequenza a gradini di prova (lo stato 0x050 parte comunque).

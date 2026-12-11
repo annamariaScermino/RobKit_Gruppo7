@@ -156,6 +156,18 @@ int main(void)
       err_sx = e_sx;
       err_dx = e_dx;
 
+#if USE_CAN_REF
+      /* Stop, timeout o ENABLE spento: PWM a 0 e integrali azzerati,
+       * senza aspettare che il PI porti la velocità a 0 */
+      if (CanG40_MotorsEnabled() == 0u)
+      {
+        integral_sx = 0.0f;
+        integral_dx = 0.0f;
+        pwm_sx = 0.0f;
+        pwm_dx = 0.0f;
+      }
+#endif
+
       /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Simplified Serial 38400 baud) */
       SendSabertoothSerial(pwm_sx, pwm_dx);
     }
@@ -270,6 +282,10 @@ void SystemClock_Config(void)
   */
 void Error_Handler(void)
 {
+  /* Simplified Serial: il byte 0 ferma tutti e due i motori.
+   * Se LPUART1 non è ancora inizializzata la HAL non trasmette nulla. */
+  uint8_t off = 0u;
+  (void)HAL_UART_Transmit(&hlpuart1, &off, 1u, 5u);
   __disable_irq();
   while (1)
   {

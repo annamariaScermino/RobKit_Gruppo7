@@ -31,12 +31,14 @@ extern "C" {
 /*
  * 0x010: lo manda il supervisore attivo: H7 se è sana, G4 se l'H7 è
  * morta. B0 causa (libera), B5 id del mittente, B6 seq, B7 CRC, il resto 0.
- * Il G40 resta fermo finché non riceve un 0x030 con ENABLE a 0:
- * così il master deve "riarmare" i motori di proposito.
+ * La G40 resta ferma finché non riceve un 0x030 con REARM a 1 ed ENABLE
+ * a 0: il master deve "riarmare" i motori di proposito, dopo aver visto
+ * il flag STOP nello 0x050. Un 0x030 normale non cancella lo stop.
  */
 
 /* Flag in B4 di 0x030 */
 #define CAN_CMD_FLAG_ENABLE      0x01u  /**< 0: riferimenti ignorati, motori fermi */
+#define CAN_CMD_FLAG_REARM       0x02u  /**< cancella lo stop; vale solo con ENABLE a 0 */
 
 /* Flag in B4 di 0x040 */
 #define CAN_REM_FLAG_LINK_OK     0x01u  /**< ESP-NOW vivo (pacchetto recente) */

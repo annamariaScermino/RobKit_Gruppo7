@@ -217,6 +217,7 @@ void fsm_logic(void)
           TWAI_MODE_NORMAL
       );
 
+      g_config.rx_queue_len = 16;   /* margine se la seriale rallenta il loop */
       twai_timing_config_t t_config = TWAI_TIMING_CONFIG_500KBITS();
 
       twai_filter_config_t f_config = TWAI_FILTER_CONFIG_ACCEPT_ALL();

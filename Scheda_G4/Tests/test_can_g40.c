@@ -228,11 +228,22 @@ static void test_stop_latch_and_rearm(void)
   CHECK(s.flag == CAN_MST_FLAG_STOP);
   CHECK(s.echo == 21u);
 
-  /* riarmo con ENABLE a 0, poi si riparte */
+  /* ENABLE a 0 senza REARM: lo stop resta */
   push_cmd(0, 0, 0u, 22u);
+  CanG40_Poll(T0 + 305u, 0.0f, 0.0f);
+  CHECK(g_can_g40_stats.flag == CAN_MST_FLAG_STOP);
+
+  /* REARM insieme a ENABLE 1: non vale, lo stop resta */
+  push_cmd(100, 100, (uint8_t)(CAN_CMD_FLAG_ENABLE | CAN_CMD_FLAG_REARM), 23u);
+  CanG40_Poll(T0 + 308u, 0.0f, 0.0f);
+  CHECK(CanG40_RefSx() == 0.0f);
+  CHECK(g_can_g40_stats.flag == CAN_MST_FLAG_STOP);
+
+  /* riarmo esplicito (REARM, ENABLE a 0), poi si riparte */
+  push_cmd(0, 0, CAN_CMD_FLAG_REARM, 24u);
   CanG40_Poll(T0 + 310u, 0.0f, 0.0f);
   CHECK(g_can_g40_stats.flag == 0u);
-  push_cmd(-200, 300, CAN_CMD_FLAG_ENABLE, 23u);
+  push_cmd(-200, 300, CAN_CMD_FLAG_ENABLE, 25u);
   CanG40_Poll(T0 + 320u, 0.0f, 0.0f);
   CHECK(CanG40_RefSx() == -200.0f);
   CHECK(CanG40_RefDx() == 300.0f);
@@ -243,7 +254,7 @@ static void test_stop_and_cmd_same_poll(void)
 {
   /* stop e comando nello stesso giro: vale l'ordine di arrivo, resta fermo */
   push_stop(1u);
-  push_cmd(500, 500, CAN_CMD_FLAG_ENABLE, 24u);
+  push_cmd(500, 500, CAN_CMD_FLAG_ENABLE, 26u);
   CanG40_Poll(T0 + 330u, 0.0f, 0.0f);
   CHECK(CanG40_RefSx() == 0.0f);
   CHECK((g_can_g40_stats.flag & CAN_MST_FLAG_STOP) != 0u);
@@ -260,7 +271,7 @@ static void test_wrong_frames_ignored(void)
   rx_hdr[rx_n - 1u].DataLength = 4u;
   CanG40_Poll(T0 + 340u, 0.0f, 0.0f);
   CHECK(g_can_g40_stats.rx_other == other + 2u);
-  CHECK(g_can_g40_stats.motor_cmd.rx_ok == 8u);   /* quello corto non conta */
+  CHECK(g_can_g40_stats.motor_cmd.rx_ok == 10u);  /* quello corto non conta */
 }
 
 /* 0x030 corrotto: scartato e contato, i riferimenti non cambiano */
@@ -296,6 +307,16 @@ static void test_bad_crc_stop_still_stops(void)
   CHECK(g_can_g40_stats.crc_err == err + 1u);
   CHECK(CanG40_RefSx() == 0.0f);
   CHECK(CanG40_RefDx() == 0.0f);
+  CHECK(CanG40_MotorsEnabled() == 0u);
+  /* ENABLE 1 non basta: serve prima il riarmo */
+  push_cmd(500, 500, CAN_CMD_FLAG_ENABLE, 202u);
+  CanG40_Poll(T0 + 370u, 0.0f, 0.0f);
+  CHECK(CanG40_MotorsEnabled() == 0u);
+  push_cmd(0, 0, CAN_CMD_FLAG_REARM, 203u);
+  CanG40_Poll(T0 + 380u, 0.0f, 0.0f);
+  push_cmd(500, 500, CAN_CMD_FLAG_ENABLE, 204u);
+  CanG40_Poll(T0 + 390u, 0.0f, 0.0f);
+  CHECK(CanG40_MotorsEnabled() == 1u);
 }
 
 static void test_no_filter_accepts_all(void)

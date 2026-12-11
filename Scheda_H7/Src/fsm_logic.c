@@ -30,7 +30,8 @@
  *   0 normale: 0x030 con v = 0 ed ENABLE spento
  *   1 motori:  ENABLE acceso, gradini di velocità (ruote sollevate!)
  *   2 CRC:     motori come 1, un 0x030 ogni CAN_TEST_BAD_EVERY con B7 sbagliato
- *   3 stop:    motori come 1, uno 0x010 ogni 5 s e riarmo dopo 1 s
+ *   3 stop:    motori come 1, uno 0x010 ogni 5 s; ENABLE resta acceso per
+ *              0,5 s (la G40 deve restare ferma), poi 100 ms di riarmo
  *   4 timeout: motori come 1, niente 0x030 per 1 s ogni 5 s
  */
 #ifndef CAN_HW_TEST
@@ -59,8 +60,13 @@ static uint8_t  cmd_seq;
 static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
-#if CAN_HW_TEST != 0
+static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
+#if CAN_HW_TEST == 3
 static uint8_t  stop_seq;
+static uint8_t  stop_done;
+#endif
+#if CAN_HW_TEST == 2
+static uint8_t  bad_cnt;
 #endif
 
 /* Contatore di cicli del core (DWT): serve a misurare tempi in microsecondi. */
@@ -97,12 +103,22 @@ static uint8_t test_cmd(CanMotorCmd *cmd, uint32_t now)
 #if CAN_HW_TEST == 3
   if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
   {
-    if (t < (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + PERIOD_MS))
+    if (stop_done == 0u)   /* uno stop solo per ciclo */
     {
       can_comm_pack_stop(data, 0x01u, MASTER_ID_H7, stop_seq++);   /* causa 1 = prova */
       (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, data);
+      stop_done = 1u;
     }
-    cmd->flag = 0u;   /* ENABLE spento: è il riarmo, la G40 riparte dopo */
+    /* primi 0,5 s: ENABLE acceso ma la G40 deve restare ferma (STOP) */
+    if ((t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 500u)) &&
+        (t <  (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 600u)))
+    {
+      cmd->flag = CAN_CMD_FLAG_REARM;   /* riarmo: REARM, ENABLE spento, 100 ms */
+    }
+  }
+  else
+  {
+    stop_done = 0u;
   }
 #elif CAN_HW_TEST == 4
   if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
@@ -138,8 +154,9 @@ static void send_frames(void)
   /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC-8 in B7 */
   can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
 #if CAN_HW_TEST == 2
-  if ((cmd_seq % CAN_TEST_BAD_EVERY) == 0u)
+  if (++bad_cnt >= CAN_TEST_BAD_EVERY)
   {
+    bad_cnt = 0u;
     data[CAN_COMM_B_CRC] ^= 0x5Au;   /* CRC sbagliato di proposito */
   }
 #endif
@@ -148,6 +165,7 @@ static void send_frames(void)
     g_h7_stats.tx_ok++;
     last_cmd_seq = cmd_seq;
     cmd_sent_cycles = DWT->CYCCNT;
+    rtt_pending = 1u;
   }
   else
   {
@@ -161,11 +179,16 @@ static void measure_rtt(uint8_t echo)
 {
   uint32_t us;
 
+  if (rtt_pending == 0u)
+  {
+    return;   /* 0x050 periodico con un'eco già misurata */
+  }
   if (echo != last_cmd_seq)
   {
     g_h7_stats.rtt_mismatch++;
     return;
   }
+  rtt_pending = 0u;
   us = (DWT->CYCCNT - cmd_sent_cycles) / (SystemCoreClock / 1000000u);
   if ((g_h7_stats.rtt_count == 0u) || (us < g_h7_stats.rtt_min_us)) { g_h7_stats.rtt_min_us = us; }
   if (us > g_h7_stats.rtt_max_us)                                   { g_h7_stats.rtt_max_us = us; }
