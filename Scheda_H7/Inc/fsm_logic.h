@@ -24,6 +24,7 @@ typedef struct
   uint32_t tx_ok;
   uint32_t tx_busy;         /**< buffer di trasmissione ancora occupato */
   uint32_t rx_other;        /**< ID non previsti, estesi o remote */
+  uint32_t crc_err;         /**< 0x050 con CRC sbagliato (scartati) */
   uint32_t rx_overflow;     /**< frame persi perché l'MCP2515 era pieno */
   uint32_t bus_off;
   uint32_t spi_err;

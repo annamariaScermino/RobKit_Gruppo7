@@ -48,7 +48,9 @@ static void test_pack_motor_cmd(void)
   const uint8_t expected[8] = {0xE2, 0x05, 0xD4, 0xFE, 0x01, 0x01, 9, 0};
   memset(out, 0xFF, sizeof out);
   can_comm_pack_motor_cmd(out, &c, 9u);
-  CHECK(memcmp(out, expected, 8) == 0);
+  CHECK(memcmp(out, expected, 7) == 0);
+  CHECK(out[7] == can_comm_crc8(CAN_ID_MOTOR_CMD, out));
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_CMD, out) == 1u);
   CHECK(can_comm_seq(out) == 9u);
   can_comm_unpack_motor_cmd(out, &r);
   CHECK(r.v_sx == 1506);
@@ -97,12 +99,62 @@ static void test_pack_motor_status(void)
   const uint8_t expected[8] = {0xFF, 0xFF, 0x00, 0x01, 0x06, 41, 200, 0};
   memset(out, 0xFF, sizeof out);
   can_comm_pack_motor_status(out, &s, 200u);
-  CHECK(memcmp(out, expected, 8) == 0);
+  CHECK(memcmp(out, expected, 7) == 0);
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_STATUS, out) == 1u);
   can_comm_unpack_motor_status(out, &r);
   CHECK(r.vel_sx == -1);
   CHECK(r.vel_dx == 256);
   CHECK(r.flag == (CAN_MST_FLAG_STOP | CAN_MST_FLAG_TIMEOUT));
   CHECK(r.echo == 41u);
+}
+
+/* Valore di controllo dello standard CRC-8/AUTOSAR */
+static void test_crc8_check_value(void)
+{
+  const uint8_t s[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+  CHECK(can_comm_crc8_buf(s, 9u) == 0xDFu);
+  CHECK(can_comm_crc8_buf(s, 0u) == 0x00u);   /* 0xFF ^ 0xFF */
+}
+
+static void test_pack_stop(void)
+{
+  uint8_t out[8];
+  const uint8_t expected[7] = {3u, 0, 0, 0, 0, 0x01u, 12u};
+  memset(out, 0xFF, sizeof out);
+  can_comm_pack_stop(out, 3u, 0x01u, 12u);
+  CHECK(memcmp(out, expected, 7) == 0);
+  CHECK(can_comm_crc_ok(CAN_ID_STOP, out) == 1u);
+}
+
+/* Ogni bit sbagliato in B0..B7 deve essere visto */
+static void test_crc_detects_single_bit(void)
+{
+  uint8_t out[8];
+  CanMotorCmd c = {750, 750, CAN_CMD_FLAG_ENABLE, 0x01u};
+  uint32_t byte, bit, missed = 0u;
+  can_comm_pack_motor_cmd(out, &c, 33u);
+  for (byte = 0u; byte < 8u; byte++)
+  {
+    for (bit = 0u; bit < 8u; bit++)
+    {
+      out[byte] ^= (uint8_t)(1u << bit);
+      if (can_comm_crc_ok(CAN_ID_MOTOR_CMD, out) != 0u) { missed++; }
+      out[byte] ^= (uint8_t)(1u << bit);
+    }
+  }
+  CHECK(missed == 0u);
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_CMD, out) == 1u);
+}
+
+/* Stesso payload sotto un altro ID: scartato */
+static void test_crc_detects_wrong_id(void)
+{
+  uint8_t out[8];
+  CanMotorStatus s = {100, 100, 0u, 0u};
+  can_comm_pack_motor_status(out, &s, 1u);
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_STATUS, out) == 1u);
+  CHECK(can_comm_crc_ok(CAN_ID_MOTOR_CMD, out) == 0u);
+  CHECK(can_comm_crc_ok(CAN_ID_STOP, out) == 0u);
 }
 
 static void test_first_frame_counts_no_loss(void)
@@ -168,6 +220,10 @@ int main(void)
   test_motor_cmd_limits();
   test_pack_remote();
   test_pack_motor_status();
+  test_crc8_check_value();
+  test_pack_stop();
+  test_crc_detects_single_bit();
+  test_crc_detects_wrong_id();
   test_first_frame_counts_no_loss();
   test_consecutive_no_loss();
   test_gap_counts_lost();

@@ -69,6 +69,12 @@ static void can_g4_receive(void)
       g_can_stats.rx_other++;
       continue;
     }
+    if (((hdr.Identifier == CAN_ID_STOP) || (hdr.Identifier == CAN_ID_MOTOR_STATUS)) &&
+        (can_comm_crc_ok((uint16_t)hdr.Identifier, data) == 0u))
+    {
+      g_can_stats.crc_err++;   /* frame critico corrotto: scartato */
+      continue;
+    }
     switch (hdr.Identifier)
     {
       case CAN_ID_STOP:      can_seq_update((CanSeqTrack *)&g_can_stats.stop, can_comm_seq(data)); break;

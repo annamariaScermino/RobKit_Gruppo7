@@ -68,7 +68,7 @@ static void send_frames(void)
   if (mcp2515_send(TXB_HB, CAN_ID_HB_H7, data) == MCP2515_OK) { g_h7_stats.tx_ok++; }
   else                                                       { g_h7_stats.tx_busy++; }
 
-  /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC in B7 lasciato a 0 */
+  /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC-8 in B7 */
   can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
   if (mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data) == MCP2515_OK)
   {
@@ -135,6 +135,11 @@ static uint8_t receive_frames(void)
         can_comm_unpack_remote(data, (CanRemoteCmd *)&g_h7_stats.remote_last);
         break;
       case CAN_ID_MOTOR_STATUS:
+        if (can_comm_crc_ok((uint16_t)id, data) == 0u)
+        {
+          g_h7_stats.crc_err++;   /* corrotto: scartato */
+          break;
+        }
         can_seq_update((CanSeqTrack *)&g_h7_stats.motor_st, can_comm_seq(data));
         can_comm_unpack_motor_status(data, (CanMotorStatus *)&g_h7_stats.motor_last);
         measure_rtt(g_h7_stats.motor_last.echo);

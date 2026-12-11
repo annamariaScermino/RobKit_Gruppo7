@@ -29,12 +29,12 @@ per la parità.
 
 | ID | Nome | Da -> a | Periodo | B0 | B1 | B2 | B3 | B4 | B5 | B6 | B7 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 0x010 | stop | supervisore (H7, o G4 se l'H7 è morta) -> G40 | a evento | causa | 0 | 0 | 0 | 0 | id mittente | seq | 0 |
+| 0x010 | stop | supervisore (H7, o G4 se l'H7 è morta) -> G40 | a evento | causa | 0 | 0 | 0 | 0 | id mittente | seq | CRC |
 | 0x020 | heartbeat H7 | H7 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
 | 0x021 | heartbeat G4 | G4 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
-| 0x030 | comando motori | H7 -> G40 | 20 ms | v_sx L | v_sx H | v_dx L | v_dx H | flag | id master | seq | CRC (per ora 0) |
+| 0x030 | comando motori | H7 -> G40 | 20 ms | v_sx L | v_sx H | v_dx L | v_dx H | flag | id master | seq | CRC |
 | 0x040 | radiocomando | ESP32 -> H7, G4 | 20 ms | j1_x | j1_y | j2_x | j2_y | flag | eventi pulsanti | seq | età ESP-NOW |
-| 0x050 | stato motori | G40 -> H7, G4 | dopo ogni 0x030, almeno ogni 20 ms | vel_sx L | vel_sx H | vel_dx L | vel_dx H | flag | eco seq 0x030 | seq | 0 |
+| 0x050 | stato motori | G40 -> H7, G4 | dopo ogni 0x030, almeno ogni 20 ms | vel_sx L | vel_sx H | vel_dx L | vel_dx H | flag | eco seq 0x030 | seq | CRC |
 
 - **0x030**: v_sx, v_dx riferimenti di velocità in impulsi/s (int16, la G40
   limita a ±1506). Flag bit0 = ENABLE: a 0 i motori restano fermi.
@@ -47,6 +47,21 @@ per la parità.
   (riferimenti dal CAN applicati), bit1 = STOP attivo, bit2 = TIMEOUT (nessun
   0x030 da 200 ms). B5 = seq dell'ultimo 0x030 ricevuto: l'H7 lo usa per
   misurare il tempo di andata e ritorno.
+
+### CRC end-to-end
+
+Nei frame critici 0x010, 0x030 e 0x050 il byte B7 è un CRC-8/AUTOSAR
+(polinomio 0x2F, init 0xFF, xor finale 0xFF, check "123456789" = 0xDF),
+calcolato su ID (byte alto, byte basso) e B0..B6, con tabella `const` in flash.
+Il CRC-15 del CAN protegge solo il filo; questo copre anche la SPI tra H7 e
+MCP2515 e gli errori dentro le schede, e scarta un frame finito sotto l'ID
+sbagliato. Insieme al numero di sequenza (B6) e ai timeout.
+
+Chi riceve ricalcola il CRC e lo confronta con B7:
+- G40: 0x030 sbagliato scartato (se continua scatta il timeout di 200 ms);
+  0x010 sbagliato applicato lo stesso, perché fermarsi è sempre sicuro;
+- H7 e G4: 0x050 (e 0x010 sulla G4) sbagliato scartato.
+Gli scarti si contano in `crc_err`.
 
 ### Sicurezza della G40
 

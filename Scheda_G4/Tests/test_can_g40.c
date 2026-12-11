@@ -110,8 +110,8 @@ static void push_cmd(int16_t v_sx, int16_t v_dx, uint8_t flag, uint8_t seq)
 
 static void push_stop(uint8_t seq)
 {
-  uint8_t d[8] = {0, 0, 0, 0, 0, 0x01u, 0, 0};
-  d[6] = seq;
+  uint8_t d[8];
+  can_comm_pack_stop(d, 0u, 0x01u, seq);
   push(CAN_ID_STOP, d);
 }
 
@@ -263,6 +263,41 @@ static void test_wrong_frames_ignored(void)
   CHECK(g_can_g40_stats.motor_cmd.rx_ok == 8u);   /* quello corto non conta */
 }
 
+/* 0x030 corrotto: scartato e contato, i riferimenti non cambiano */
+static void test_bad_crc_cmd_dropped(void)
+{
+  uint8_t d[8];
+  CanMotorCmd c = {900, 900, CAN_CMD_FLAG_ENABLE, 0x01u};
+  uint32_t ok = g_can_g40_stats.motor_cmd.rx_ok;
+  uint32_t err = g_can_g40_stats.crc_err;
+  float sx = CanG40_RefSx();
+
+  can_comm_pack_motor_cmd(d, &c, 200u);
+  d[0] ^= 0x04u;                       /* un bit sbagliato */
+  push(CAN_ID_MOTOR_CMD, d);
+  CanG40_Poll(T0 + 345u, 0.0f, 0.0f);
+  CHECK(g_can_g40_stats.crc_err == err + 1u);
+  CHECK(g_can_g40_stats.motor_cmd.rx_ok == ok);
+  CHECK(CanG40_RefSx() == sx);
+}
+
+/* 0x010 corrotto: lo stop si applica lo stesso (fermarsi è sicuro) */
+static void test_bad_crc_stop_still_stops(void)
+{
+  uint8_t d[8];
+  uint32_t err = g_can_g40_stats.crc_err;
+
+  push_cmd(500, 500, CAN_CMD_FLAG_ENABLE, 201u);
+  CanG40_Poll(T0 + 350u, 0.0f, 0.0f);
+  can_comm_pack_stop(d, 0u, 0x01u, 99u);
+  d[7] ^= 0xFFu;
+  push(CAN_ID_STOP, d);
+  CanG40_Poll(T0 + 360u, 0.0f, 0.0f);
+  CHECK(g_can_g40_stats.crc_err == err + 1u);
+  CHECK(CanG40_RefSx() == 0.0f);
+  CHECK(CanG40_RefDx() == 0.0f);
+}
+
 static void test_no_filter_accepts_all(void)
 {
   hfdcan2.Init.StdFiltersNbr = 0u;
@@ -281,6 +316,8 @@ int main(void)
   test_stop_latch_and_rearm();
   test_stop_and_cmd_same_poll();
   test_wrong_frames_ignored();
+  test_bad_crc_cmd_dropped();
+  test_bad_crc_stop_still_stops();
   test_no_filter_accepts_all();
   CHECK(errors == 0u);
   if (failures == 0) {

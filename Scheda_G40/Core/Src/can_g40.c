@@ -117,12 +117,22 @@ static uint8_t can_g40_receive(uint32_t now_ms)
     switch (hdr.Identifier)
     {
       case CAN_ID_STOP:
+        /* Anche con CRC sbagliato lo stop si applica: fermarsi è sempre sicuro */
+        if (can_comm_crc_ok(CAN_ID_STOP, data) == 0u)
+        {
+          g_can_g40_stats.crc_err++;
+        }
         can_seq_update((CanSeqTrack *)&g_can_g40_stats.stop, can_comm_seq(data));
         s_stop = 1u;
         s_enable = 0u;
         motors_off();
         break;
       case CAN_ID_MOTOR_CMD:
+        if (can_comm_crc_ok(CAN_ID_MOTOR_CMD, data) == 0u)
+        {
+          g_can_g40_stats.crc_err++;   /* scartato: se continua scatta il timeout */
+          break;
+        }
         can_seq_update((CanSeqTrack *)&g_can_g40_stats.motor_cmd, can_comm_seq(data));
         handle_cmd(data, now_ms);
         got_cmd = 1u;

@@ -30,7 +30,7 @@ extern "C" {
 
 /*
  * 0x010: lo manda il supervisore attivo: H7 se è sana, G4 se l'H7 è
- * morta. B0 causa (libera), B5 id del mittente, B6 seq, il resto 0.
+ * morta. B0 causa (libera), B5 id del mittente, B6 seq, B7 CRC, il resto 0.
  * Il G40 resta fermo finché non riceve un 0x030 con ENABLE a 0:
  * così il master deve "riarmare" i motori di proposito.
  */
@@ -97,9 +97,33 @@ typedef struct
  */
 void can_comm_pack_hb(uint8_t out[8], uint8_t k, uint8_t seq, uint8_t mode);
 
+/*
+ * CRC end-to-end nei frame critici 0x010, 0x030, 0x050: B7 = CRC-8/AUTOSAR
+ * (poli 0x2F, init 0xFF, xor finale 0xFF, check "123456789" = 0xDF)
+ * calcolato su ID (byte alto, byte basso) e B0..B6. Mettere l'ID nel
+ * calcolo fa scartare anche un frame finito sotto l'ID sbagliato.
+ * Il CRC-15 del CAN protegge solo il filo: questo copre anche SPI
+ * H7-MCP2515 e gli errori dentro le schede. Insieme a seq e timeout.
+ */
+#define CAN_COMM_B_CRC  7u
+
+/** CRC-8/AUTOSAR su un buffer qualsiasi (tabella in flash). */
+uint8_t can_comm_crc8_buf(const uint8_t *buf, uint32_t len);
+
+/** CRC di un frame critico: su ID e B0..B6. */
+uint8_t can_comm_crc8(uint16_t id, const uint8_t data[8]);
+
+/** 1 se B7 coincide col CRC ricalcolato (confronto esplicito), 0 se no. */
+uint8_t can_comm_crc_ok(uint16_t id, const uint8_t data[8]);
+
+/**
+ * @brief 0x010: B0 causa, B5 id del mittente, B6 seq, B7 CRC.
+ */
+void can_comm_pack_stop(uint8_t out[8], uint8_t cause, uint8_t sender, uint8_t seq);
+
 /**
  * @brief 0x030: B0-1 v_sx, B2-3 v_dx, B4 flag, B5 master_id, B6 seq,
- *        B7 riservato al CRC (per ora 0).
+ *        B7 CRC.
  */
 void can_comm_pack_motor_cmd(uint8_t out[8], const CanMotorCmd *c, uint8_t seq);
 void can_comm_unpack_motor_cmd(const uint8_t data[8], CanMotorCmd *c);
@@ -113,7 +137,7 @@ void can_comm_unpack_remote(const uint8_t data[8], CanRemoteCmd *r);
 
 /**
  * @brief 0x050: B0-1 vel_sx, B2-3 vel_dx, B4 flag, B5 echo, B6 seq,
- *        B7 riservato (0).
+ *        B7 CRC.
  */
 void can_comm_pack_motor_status(uint8_t out[8], const CanMotorStatus *s, uint8_t seq);
 void can_comm_unpack_motor_status(const uint8_t data[8], CanMotorStatus *s);

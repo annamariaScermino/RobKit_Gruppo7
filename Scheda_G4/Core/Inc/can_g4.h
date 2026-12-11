@@ -26,6 +26,7 @@ typedef struct
   uint32_t tx_ok;
   uint32_t tx_fail;        /**< coda di invio piena */
   uint32_t rx_other;       /**< ID non previsti */
+  uint32_t crc_err;        /**< 0x010 / 0x050 con CRC sbagliato (scartati) */
   uint32_t bus_off;        /**< volte in cui il CAN si è bloccato ed è ripartito */
   uint8_t  tec;            /**< errori in trasmissione (0 = tutto ok) */
   uint8_t  rec;            /**< errori in ricezione (0 = tutto ok) */
