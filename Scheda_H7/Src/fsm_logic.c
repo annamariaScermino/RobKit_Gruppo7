@@ -21,12 +21,27 @@
 #define ERROR_RETRY_MS   100u
 #define H7_MODE_INIT     0x00u
 #define MASTER_ID_H7     0x01u
-#define B_MASTER_ID      5u
-#define B_ECHO           5u    /* in 0x050: seq del 0x030 a cui il G0 risponde */
-#define B_SEQ            6u
 #define TXB_HB           0u    /* buffer di trasmissione dell'heartbeat */
 #define TXB_CMD          1u    /* buffer di trasmissione del comando */
 #define MAX_RX_PER_STEP  8u
+
+/*
+ * Prove al banco (docs/test_can.md). CAN_HW_TEST:
+ *   0 normale: 0x030 con v = 0 ed ENABLE spento
+ *   1 motori:  ENABLE acceso, gradini di velocità (ruote sollevate!)
+ *   2 CRC:     motori come 1, un 0x030 ogni CAN_TEST_BAD_EVERY con B7 sbagliato
+ *   3 stop:    motori come 1, uno 0x010 ogni 5 s; ENABLE resta acceso per
+ *              0,5 s (la G40 deve restare ferma), poi 100 ms di riarmo
+ *   4 timeout: motori come 1, niente 0x030 per 1 s ogni 5 s
+ */
+#ifndef CAN_HW_TEST
+#define CAN_HW_TEST          0
+#endif
+#define CAN_TEST_V_IMP_S     300     /* velocità di prova [impulsi/s] */
+#define CAN_TEST_BAD_EVERY   50u     /* 1 frame corrotto ogni 50 (1 s) */
+#define CAN_TEST_CYCLE_MS    5000u
+#define CAN_TEST_EVENT_MS    1000u
+#define TXB_STOP             2u      /* terzo buffer dell'MCP2515 */
 
 #ifdef CAN_H7_LOOPBACK
 #define LOOPBACK 1u
@@ -45,6 +60,14 @@ static uint8_t  cmd_seq;
 static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
+static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
+#if CAN_HW_TEST == 3
+static uint8_t  stop_seq;
+static uint8_t  stop_done;
+#endif
+#if CAN_HW_TEST == 2
+static uint8_t  bad_cnt;
+#endif
 
 /* Contatore di cicli del core (DWT): serve a misurare tempi in microsecondi. */
 static void cycle_counter_start(void)
@@ -61,24 +84,88 @@ static void go_error(void)
   state = ST_ERROR;
 }
 
+#if CAN_HW_TEST != 0
+/*
+ * Riferimenti di prova: 3 s fermo, 3 s avanti, 3 s indietro, 3 s ruote
+ * opposte. In 3 e 4 il ciclo è da 5 s: nel secondo finale c'è l'evento.
+ * Ritorna 0 se in questo giro lo 0x030 non va mandato (prova 4).
+ */
+static uint8_t test_cmd(CanMotorCmd *cmd, uint32_t now)
+{
+  uint32_t phase = (now / 3000u) % 4u;
+  uint32_t t = now % CAN_TEST_CYCLE_MS;
+  uint8_t data[CAN_COMM_DLC];
+
+  cmd->flag = CAN_CMD_FLAG_ENABLE;
+  cmd->v_sx = (phase == 1u) ? CAN_TEST_V_IMP_S : ((phase == 0u) ? 0 : -CAN_TEST_V_IMP_S);
+  cmd->v_dx = (phase == 3u) ? CAN_TEST_V_IMP_S : cmd->v_sx;
+
+#if CAN_HW_TEST == 3
+  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
+  {
+    if (stop_done == 0u)   /* uno stop solo per ciclo */
+    {
+      can_comm_pack_stop(data, 0x01u, MASTER_ID_H7, stop_seq++);   /* causa 1 = prova */
+      (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, data);
+      stop_done = 1u;
+    }
+    /* primi 0,5 s: ENABLE acceso ma la G40 deve restare ferma (STOP) */
+    if ((t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 500u)) &&
+        (t <  (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 600u)))
+    {
+      cmd->flag = CAN_CMD_FLAG_REARM;   /* riarmo: REARM, ENABLE spento, 100 ms */
+    }
+  }
+  else
+  {
+    stop_done = 0u;
+  }
+#elif CAN_HW_TEST == 4
+  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
+  {
+    return 0u;
+  }
+#endif
+  (void)data;
+  (void)t;
+  return 1u;
+}
+#endif
+
 static void send_frames(void)
 {
   uint8_t data[CAN_COMM_DLC] = {0};
+  CanMotorCmd cmd = {0, 0, 0u, MASTER_ID_H7};
+#if CAN_HW_TEST != 0
+  if (test_cmd(&cmd, HAL_GetTick()) == 0u)
+  {
+    k++;
+    can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
+    (void)mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
+    return;
+  }
+#endif
 
   k++;
   can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
   if (mcp2515_send(TXB_HB, CAN_ID_HB_H7, data) == MCP2515_OK) { g_h7_stats.tx_ok++; }
   else                                                       { g_h7_stats.tx_busy++; }
 
-  /* 0x030: v_L = v_R = 0, flag = 0 (ENABLE spento), CRC in B7 lasciato a 0 */
-  data[0] = data[1] = data[2] = data[3] = data[4] = data[7] = 0u;
-  data[B_MASTER_ID] = MASTER_ID_H7;
-  data[B_SEQ] = cmd_seq;
+  /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC-8 in B7 */
+  can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
+#if CAN_HW_TEST == 2
+  if (++bad_cnt >= CAN_TEST_BAD_EVERY)
+  {
+    bad_cnt = 0u;
+    data[CAN_COMM_B_CRC] ^= 0x5Au;   /* CRC sbagliato di proposito */
+  }
+#endif
   if (mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data) == MCP2515_OK)
   {
     g_h7_stats.tx_ok++;
     last_cmd_seq = cmd_seq;
     cmd_sent_cycles = DWT->CYCCNT;
+    rtt_pending = 1u;
   }
   else
   {
@@ -88,15 +175,20 @@ static void send_frames(void)
 }
 
 /* Tempo tra la partenza del 0x030 e la risposta 0x050 con la stessa eco. */
-static void measure_rtt(const uint8_t data[8])
+static void measure_rtt(uint8_t echo)
 {
   uint32_t us;
 
-  if (data[B_ECHO] != last_cmd_seq)
+  if (rtt_pending == 0u)
+  {
+    return;   /* 0x050 periodico con un'eco già misurata */
+  }
+  if (echo != last_cmd_seq)
   {
     g_h7_stats.rtt_mismatch++;
     return;
   }
+  rtt_pending = 0u;
   us = (DWT->CYCCNT - cmd_sent_cycles) / (SystemCoreClock / 1000000u);
   if ((g_h7_stats.rtt_count == 0u) || (us < g_h7_stats.rtt_min_us)) { g_h7_stats.rtt_min_us = us; }
   if (us > g_h7_stats.rtt_max_us)                                   { g_h7_stats.rtt_max_us = us; }
@@ -134,9 +226,19 @@ static uint8_t receive_frames(void)
       case CAN_ID_HB_G4:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_g4, can_comm_seq(data));
         break;
-      case CAN_ID_G0_STATUS:
-        can_seq_update((CanSeqTrack *)&g_h7_stats.g0_status, can_comm_seq(data));
-        measure_rtt(data);
+      case CAN_ID_REMOTE_CMD:
+        can_seq_update((CanSeqTrack *)&g_h7_stats.remote, can_comm_seq(data));
+        can_comm_unpack_remote(data, (CanRemoteCmd *)&g_h7_stats.remote_last);
+        break;
+      case CAN_ID_MOTOR_STATUS:
+        if (can_comm_crc_ok((uint16_t)id, data) == 0u)
+        {
+          g_h7_stats.crc_err++;   /* corrotto: scartato */
+          break;
+        }
+        can_seq_update((CanSeqTrack *)&g_h7_stats.motor_st, can_comm_seq(data));
+        can_comm_unpack_motor_status(data, (CanMotorStatus *)&g_h7_stats.motor_last);
+        measure_rtt(g_h7_stats.motor_last.echo);
         break;
       case CAN_ID_HB_H7:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_h7_loop, can_comm_seq(data));

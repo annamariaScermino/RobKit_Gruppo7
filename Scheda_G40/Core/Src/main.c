@@ -9,9 +9,11 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "fdcan.h"
 #include "tim.h"
 #include "usart.h"
 #include "gpio.h"
+#include "can_g40.h"
 
 /* Private define ------------------------------------------------------------*/
 #define TS_SEC          0.01f       /* Periodo di campionamento: 10 ms */
@@ -19,6 +21,7 @@
 #define MAX_VEL_IMP_S   1506.0f     /* Limite velocità motore più lento (DX) [impulsi/s] */
 #define VEL_FILTER_ALPHA 0.25f      /* Filtro EMA su velocità per ridurre quantizzazione */
 #define FF_RAMP_REF     300.0f      /* Soglia rampa feedforward per riferimenti bassi */
+#define USE_CAN_REF     1           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
 
 /* Parametri PI Motore Sinistro (TIM3) */
 #define KP_SX           0.1261f     /* % / (imp/s) */
@@ -70,6 +73,7 @@ int main(void)
   MX_LPUART1_UART_Init();
   MX_TIM3_Init();
   MX_TIM4_Init();
+  MX_FDCAN2_Init();
 
   /* Avvio encoder su TIM3 (SX) e TIM4 (DX) */
   HAL_TIM_Encoder_Start(&htim3, TIM_CHANNEL_ALL);
@@ -77,6 +81,9 @@ int main(void)
 
   prev_cnt_sx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
   prev_cnt_dx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
+
+  /* CAN su FDCAN2: filtro e avvio (dopo MX_FDCAN2_Init) */
+  CanG40_Init();
 
   uint32_t start_tick = HAL_GetTick();
   uint32_t last_tick = start_tick;
@@ -89,6 +96,14 @@ int main(void)
     {
       last_tick += TS_MS;
 
+      /* Frame CAN, timeout comandi e invio stato 0x050 (sempre, anche coi gradini) */
+      CanG40_Poll(now, vel_sx, vel_dx);
+
+#if USE_CAN_REF
+      /* Riferimenti dal master (0x030); a 0 con stop 0x010 o comandi scaduti */
+      ref_vel_sx = CanG40_RefSx();
+      ref_vel_dx = CanG40_RefDx();
+#else
       /* Sequenza automatica a gradini: 3s a 0%, 3s al 50%, 3s al 100%, poi stop */
       uint32_t elapsed = now - start_tick;
       if (elapsed < 3000U)
@@ -111,6 +126,7 @@ int main(void)
         ref_vel_sx = 0.0f;
         ref_vel_dx = 0.0f;
       }
+#endif
 
       /* 1. Lettura delta encoder (gestione automatica overflow 16-bit) */
       uint16_t cnt_sx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
@@ -139,6 +155,18 @@ int main(void)
       pwm_dx = ComputePI(r_dx, vel_dx, KP_DX, KI_DX, FF_DX, &integral_dx, &e_dx);
       err_sx = e_sx;
       err_dx = e_dx;
+
+#if USE_CAN_REF
+      /* Stop, timeout o ENABLE spento: PWM a 0 e integrali azzerati,
+       * senza aspettare che il PI porti la velocità a 0 */
+      if (CanG40_MotorsEnabled() == 0u)
+      {
+        integral_sx = 0.0f;
+        integral_dx = 0.0f;
+        pwm_sx = 0.0f;
+        pwm_dx = 0.0f;
+      }
+#endif
 
       /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Simplified Serial 38400 baud) */
       SendSabertoothSerial(pwm_sx, pwm_dx);
@@ -254,6 +282,10 @@ void SystemClock_Config(void)
   */
 void Error_Handler(void)
 {
+  /* Simplified Serial: il byte 0 ferma tutti e due i motori.
+   * Se LPUART1 non è ancora inizializzata la HAL non trasmette nulla. */
+  uint8_t off = 0u;
+  (void)HAL_UART_Transmit(&hlpuart1, &off, 1u, 5u);
   __disable_irq();
   while (1)
   {

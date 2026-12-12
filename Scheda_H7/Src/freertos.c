@@ -98,11 +98,6 @@ osMessageQueueId_t OS_Queue_Sensor_DataHandle;
 const osMessageQueueAttr_t OS_Queue_Sensor_Data_attributes = {
   .name = "OS_Queue_Sensor_Data"
 };
-/* Definitions for BLETickSemaphore */
-osMutexId_t BLETickSemaphoreHandle;
-const osMutexAttr_t BLETickSemaphore_attributes = {
-  .name = "BLETickSemaphore"
-};
 /* Definitions for Odometry_data_ready */
 osSemaphoreId_t Odometry_data_readyHandle;
 const osSemaphoreAttr_t Odometry_data_ready_attributes = {
@@ -193,9 +188,6 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN Init */
 
   /* USER CODE END Init */
-  /* Create the mutex(es) */
-  /* creation of BLETickSemaphore */
-  BLETickSemaphoreHandle = osMutexNew(&BLETickSemaphore_attributes);
 
   /* USER CODE BEGIN RTOS_MUTEX */
   /* add mutexes, ... */
