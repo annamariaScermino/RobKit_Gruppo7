@@ -14,6 +14,7 @@
 #include "usart.h"
 #include "gpio.h"
 #include "can_g40.h"
+#include "sabertooth.h"
 
 /* Private define ------------------------------------------------------------*/
 #define TS_SEC          0.01f       /* Periodo di campionamento: 10 ms */
@@ -21,7 +22,7 @@
 #define MAX_VEL_IMP_S   1506.0f     /* Limite velocità motore più lento (DX) [impulsi/s] */
 #define VEL_FILTER_ALPHA 0.25f      /* Filtro EMA su velocità per ridurre quantizzazione */
 #define FF_RAMP_REF     300.0f      /* Soglia rampa feedforward per riferimenti bassi */
-#define USE_CAN_REF     1           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
+#define USE_CAN_REF     0           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
 
 /* Parametri PI Motore Sinistro (TIM3) */
 #define KP_SX           0.1261f     /* % / (imp/s) */
@@ -54,7 +55,6 @@ static uint16_t prev_cnt_dx = 0;
 void SystemClock_Config(void);
 static float ClampFloat(float val, float min_val, float max_val);
 static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, float *integral, float *err_out);
-static void SendSabertoothSerial(float duty_sx, float duty_dx);
 
 /**
   * @brief  The application entry point.
@@ -81,6 +81,10 @@ int main(void)
 
   prev_cnt_sx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
   prev_cnt_dx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
+
+  /* Sabertooth in Packetized Serial: autobaud, motori fermi e timeout seriale
+   * partono dal ciclo dopo 1,5 s, senza bloccare CAN ed encoder */
+  Sabertooth_Init();
 
   /* CAN su FDCAN2: filtro e avvio (dopo MX_FDCAN2_Init) */
   CanG40_Init();
@@ -168,8 +172,8 @@ int main(void)
       }
 #endif
 
-      /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Simplified Serial 38400 baud) */
-      SendSabertoothSerial(pwm_sx, pwm_dx);
+      /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Packetized Serial 38400 baud) */
+      Sabertooth_Drive(pwm_sx, pwm_dx);
     }
   }
 }
@@ -224,25 +228,6 @@ static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, 
   return u;
 }
 
-static void SendSabertoothSerial(float duty_sx, float duty_dx)
-{
-  uint8_t cmd[2];
-
-  /* Motore 1 (M1A/M1B = DX): 1..127 (64 = stop) */
-  int16_t m1 = 64 + (int16_t)(duty_dx * 0.63f);
-  if (m1 < 1)   m1 = 1;
-  if (m1 > 127) m1 = 127;
-  cmd[0] = (uint8_t)m1;
-
-  /* Motore 2 (M2A/M2B = SX): 128..255 (192 = stop) */
-  int16_t m2 = 192 + (int16_t)(duty_sx * 0.63f);
-  if (m2 < 128) m2 = 128;
-  if (m2 > 255) m2 = 255;
-  cmd[1] = (uint8_t)m2;
-
-  HAL_UART_Transmit(&hlpuart1, cmd, 2, 10);
-}
-
 /**
   * @brief System Clock Configuration (HSI 16 MHz)
   * @retval None
@@ -282,10 +267,10 @@ void SystemClock_Config(void)
   */
 void Error_Handler(void)
 {
-  /* Simplified Serial: il byte 0 ferma tutti e due i motori.
+  /* Packetized Serial: velocità 0 a tutti e due i motori (poi scatta comunque
+   * il timeout seriale del Sabertooth).
    * Se LPUART1 non è ancora inizializzata la HAL non trasmette nulla. */
-  uint8_t off = 0u;
-  (void)HAL_UART_Transmit(&hlpuart1, &off, 1u, 5u);
+  Sabertooth_StopAll();
   __disable_irq();
   while (1)
   {
