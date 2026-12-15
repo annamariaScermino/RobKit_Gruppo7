@@ -1,5 +1,5 @@
 #!/bin/sh
-# Test software del CAN, sul PC. Dalla cartella del repo:
+# Test software del CAN e del Sabertooth, sul PC. Dalla cartella del repo:
 #   sh Scheda_G4/Tests/run_tests.sh
 # Controlla che can_comm.h/.c siano uguali su tutte le schede, poi compila
 # e lancia i test. Esce con 0 solo se va tutto bene.
@@ -27,5 +27,10 @@ echo "== test_can_g40 (nodo motori con HAL finta) =="
 $CC $FLAGS -IScheda_G4/Tests/stub_g40 -IScheda_G40/Core/Inc Scheda_G4/Tests/test_can_g40.c \
     Scheda_G40/Core/Src/can_g40.c Scheda_G40/Core/Src/can_comm.c -o "$OUT/test_can_g40"
 "$OUT/test_can_g40"
+
+echo "== test_sabertooth (Packetized Serial con UART finta) =="
+$CC $FLAGS -IScheda_G4/Tests/stub_sabertooth -IScheda_G40/Core/Inc Scheda_G4/Tests/test_sabertooth.c \
+    Scheda_G40/Core/Src/sabertooth.c -o "$OUT/test_sabertooth"
+"$OUT/test_sabertooth"
 
 echo "TUTTI I TEST PASSATI"
