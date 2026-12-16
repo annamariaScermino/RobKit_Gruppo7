@@ -28,6 +28,7 @@
 /* USER CODE BEGIN Includes */
 #include "fsm_logic.h"
 #include "robokit_sensors_test.h"
+#include "robokit_tof_test.h"
 #include <stdbool.h>
 #include "custom_motion_sensors.h"
 #include "vl53l8cx_api.h"
@@ -52,6 +53,12 @@ typedef struct
 #define SENSORS_HW_TEST         1
 #endif
 #define SENSORS_TEST_PERIOD_MS  20u
+
+/* 1 = test ToF VL53L8CX in Live Watch (g_h7_tof), 0 = disattivo */
+#ifndef TOF_HW_TEST
+#define TOF_HW_TEST             1
+#endif
+#define TOF_TEST_PERIOD_MS      5u
 
 /* USER CODE END PD */
 
@@ -342,11 +349,21 @@ void OS_Task_Odomtry_Start(void *argument)
 void OS_Task_Camera_Start(void *argument)
 {
   /* USER CODE BEGIN OS_Task_Camera_Start */
+#if TOF_HW_TEST
+  Robokit_ToFTest_Init();
+  /* Infinite loop */
+  for(;;)
+  {
+    Robokit_ToFTest_Step(HAL_GetTick());
+    osDelay(TOF_TEST_PERIOD_MS);
+  }
+#else
   /* Infinite loop */
   for(;;)
   {
     osDelay(1);
   }
+#endif
   /* USER CODE END OS_Task_Camera_Start */
 }
 
