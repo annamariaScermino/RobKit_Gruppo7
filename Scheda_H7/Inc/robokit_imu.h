@@ -32,19 +32,17 @@ extern "C" {
 /*
  * Mapping from sensor axes (sx, sy, sz) to body axes (x forward, y left, z up),
  * the same convention used by the yaw estimation.
- * Identity by default: the board orientation is not given in UM3457, so it has
- * to be checked on the rover:
- *   - still and level: az ~ +1 g
- *   - nose down:       ax < 0
- *   - turning counter-clockwise seen from above: gz > 0
- * To fix a different mounting change only these three macros, e.g. rotated by
- * 90 degrees: X = (sy), Y = (-(sx)), Z = (sz).
+ * Verified on STEVAL-ROBKIT1-1 main board (180 deg rotation around Z):
+ *   - still and level: az ~ +1 g  -> Z = +sz
+ *   - nose down:       sensor sx > 0, gyro sy < 0 -> X = -sx, Y = -sy
+ *   - turning counter-clockwise seen from above: gz > 0 -> Z = +sz
+ * Override any macro before including this header if the board is remounted.
  */
 #ifndef ROBOKIT_IMU_BODY_X
-#define ROBOKIT_IMU_BODY_X(sx, sy, sz)  (sx)
+#define ROBOKIT_IMU_BODY_X(sx, sy, sz)  (-(sx))
 #endif
 #ifndef ROBOKIT_IMU_BODY_Y
-#define ROBOKIT_IMU_BODY_Y(sx, sy, sz)  (sy)
+#define ROBOKIT_IMU_BODY_Y(sx, sy, sz)  (-(sy))
 #endif
 #ifndef ROBOKIT_IMU_BODY_Z
 #define ROBOKIT_IMU_BODY_Z(sx, sy, sz)  (sz)

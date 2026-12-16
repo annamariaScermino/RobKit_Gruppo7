@@ -76,8 +76,26 @@ La G40 ferma i motori (PWM a 0 e integrali del PI azzerati) se:
 - lo 0x030 ha ENABLE a 0;
 - non arriva uno 0x030 da 200 ms (anche all'accensione).
 
-In caso di errore grave (`Error_Handler`) manda al Sabertooth il byte 0, che
-ferma tutti e due i motori.
+In caso di errore grave (`Error_Handler`) manda al Sabertooth velocità 0 a
+tutti e due i motori.
+
+### Sabertooth 2x12 (Packetized Serial)
+
+La G40 comanda il Sabertooth su LPUART1 (PC1 TX -> S1, 38400 8N1) in
+Packetized Serial (`Scheda_G40/Core/Src/sabertooth.c`). Ogni pacchetto è
+indirizzo, comando, dato e checksum = (indirizzo + comando + dato) & 0x7F.
+M1 = motore destro (comandi 0/1), M2 = sinistro (comandi 4/5), dato 0..127.
+
+DIP switch: 1 e 2 OFF (Packetized Serial), 3 secondo la batteria
+(OFF = taglio litio attivo), 4, 5 e 6 ON (indirizzo 128).
+
+All'accensione (senza bloccare il ciclo, il CAN parte subito) la G40 aspetta
+1,5 s, manda 0xAA (autobaud), dopo 0,5 s ferma i motori e imposta il timeout
+seriale del Sabertooth a 200 ms (comando 14). Se la G40 si blocca o il filo si
+stacca, il Sabertooth ferma i motori da solo. Ogni secondo la G40 rimanda 0xAA
+e il timeout, così se il Sabertooth si riavvia da solo (calo della batteria)
+riparte entro un secondo. `g_sabertooth_stats` (Live Watch) conta pacchetti,
+errori di invio e dice se l'avvio è finito (`ready`).
 
 In `Scheda_G40/Core/Src/main.c`, `USE_CAN_REF` a 1 prende i riferimenti dal
 CAN; a 0 torna la sequenza a gradini di prova (lo stato 0x050 parte comunque).

@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "fsm_logic.h"
+#include "robokit_sensors_test.h"
 #include <stdbool.h>
 #include "custom_motion_sensors.h"
 #include "vl53l8cx_api.h"
@@ -46,6 +47,11 @@ typedef struct
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+/* 1 = test accelerometro/giroscopio/magnetometro in Live Watch (g_h7_sensors), 0 = disattivo */
+#ifndef SENSORS_HW_TEST
+#define SENSORS_HW_TEST         1
+#endif
+#define SENSORS_TEST_PERIOD_MS  20u
 
 /* USER CODE END PD */
 
@@ -290,11 +296,21 @@ void OS_Task_Start_UI(void *argument)
 void OS_Task_Snsr_Start(void *argument)
 {
   /* USER CODE BEGIN OS_Task_Snsr_Start */
+#if SENSORS_HW_TEST
+  Robokit_SensorsTest_Init();
+  /* Infinite loop */
+  for(;;)
+  {
+    Robokit_SensorsTest_Step(HAL_GetTick());
+    osDelay(SENSORS_TEST_PERIOD_MS);
+  }
+#else
   /* Infinite loop */
   for(;;)
   {
     osDelay(1);
   }
+#endif
   /* USER CODE END OS_Task_Snsr_Start */
 }
 
