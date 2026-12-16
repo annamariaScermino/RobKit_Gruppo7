@@ -26,6 +26,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "can_g4.h"
+#include "robokit_temp.h"
+#include "robokit_ultrasonic.h"
 
 /* USER CODE END Includes */
 
@@ -47,6 +49,10 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+volatile float g_temp_c = 0.0f;
+volatile int32_t g_temp_err = 0;
+volatile int32_t g_us_err = 0;
+static uint32_t s_last_temp_ms = 0U;
 
 /* USER CODE END PV */
 
@@ -95,6 +101,13 @@ int main(void)
   MX_ADC5_Init();
   /* USER CODE BEGIN 2 */
   CanG4_Init();
+  g_temp_err = Robokit_Temp_Init(&hadc5);
+  g_us_err = Robokit_Ultrasonic_Init(&htim3);
+  s_last_temp_ms = HAL_GetTick();
+  HAL_GPIO_WritePin(ledGreen_GPIO_Port, ledGreen_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(ledYellow1_GPIO_Port, ledYellow1_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(ledYellow2_GPIO_Port, ledYellow2_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(ledRed_GPIO_Port, ledRed_Pin, GPIO_PIN_SET);
 
   /* USER CODE END 2 */
 
@@ -105,7 +118,19 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-    CanG4_Poll(HAL_GetTick());
+    uint32_t now = HAL_GetTick();
+    CanG4_Poll(now);
+    Robokit_Ultrasonic_Poll(now);
+    if ((now - s_last_temp_ms) >= 500U)
+    {
+      float t = 0.0f;
+      s_last_temp_ms = now;
+      g_temp_err = Robokit_Temp_Read_C(&t);
+      if (g_temp_err == ROBOKIT_TEMP_OK)
+      {
+        g_temp_c = t;
+      }
+    }
   }
   /* USER CODE END 3 */
 }
