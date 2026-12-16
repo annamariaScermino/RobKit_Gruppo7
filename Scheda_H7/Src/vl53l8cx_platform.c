@@ -17,6 +17,7 @@
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
 #include "vl53l8cx_platform.h"
+#include "cmsis_os2.h"
 
 /* Global variables ----------------------------------------------------------*/
 /* Private typedef -----------------------------------------------------------*/
@@ -29,6 +30,17 @@ extern SPI_HandleTypeDef hspi3;
 #define SPI_READ_MASK(x)  (uint16_t)(x & ~0x8000) /* 0*/
 /* Private variables ---------------------------------------------------------*/
 /* Private function prototypes -----------------------------------------------*/
+static void vl53l8cx_delay_ms(uint32_t time_ms)
+{
+  if (osKernelGetState() == osKernelRunning)
+  {
+    (void)osDelay(time_ms);
+  }
+  else
+  {
+    HAL_Delay(time_ms);
+  }
+}
 /* Functions Definition ------------------------------------------------------*/
 /**
 * @brief  RdByte: Reads a single byte from a given register address.
@@ -70,11 +82,17 @@ uint8_t VL53L8CX_WrMulti(VL53L8CX_Platform *p_platform,
                          uint32_t size)
 {
   uint8_t status = 0;
-  int32_t index_t = 0;
   uint32_t position = 0;
   uint32_t data_size = 0;
   uint16_t    temp;
-  uint8_t data_write[VL53L8CX_COMMS_CHUNK_SIZE + 2];
+  uint8_t *data_write;
+
+  if ((p_platform == NULL) || (p_values == NULL))
+  {
+    return 1;
+  }
+
+  data_write = p_platform->spi_comm_buffer;
 
   for (position = 0; position < size; position += VL53L8CX_COMMS_CHUNK_SIZE)
   {
@@ -99,15 +117,12 @@ uint8_t VL53L8CX_WrMulti(VL53L8CX_Platform *p_platform,
     data_write[0] = SPI_WRITE_MASK(temp) >> 8;
     data_write[1] = SPI_WRITE_MASK(temp) & 0xFF;
 
-    for (index_t=0; index_t<data_size; index_t++)
-    {
-      data_write[index_t+2] = p_values[position + index_t];
-    }
+    memcpy(&data_write[2], &p_values[position], data_size);
 
     data_size += 2;
 
     HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_RESET);
-    status |= HAL_SPI_Transmit(&hspi3, data_write, data_size, 100*data_size);
+    status |= HAL_SPI_Transmit(&hspi3, data_write, (uint16_t)data_size, 100*data_size);
     HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_SET);
   }
   return status;
@@ -129,7 +144,16 @@ uint8_t VL53L8CX_RdMulti(VL53L8CX_Platform *p_platform,
   uint32_t position = 0;
   uint32_t data_size = 0;
   uint16_t    temp;
-  uint8_t data_write[VL53L8CX_COMMS_CHUNK_SIZE + 2];
+  uint8_t *tx_buf;
+  uint8_t *rx_buf;
+
+  if ((p_platform == NULL) || (p_values == NULL))
+  {
+    return 1;
+  }
+
+  tx_buf = &p_platform->spi_comm_buffer[0];
+  rx_buf = &p_platform->spi_comm_buffer[VL53L8CX_COMMS_CHUNK_SIZE + 2];
 
   for (position = 0; position < size; position += VL53L8CX_COMMS_CHUNK_SIZE)
   {
@@ -151,13 +175,26 @@ uint8_t VL53L8CX_RdMulti(VL53L8CX_Platform *p_platform,
 
     temp = RegisterAdress+position;
 
-    data_write[0] = SPI_READ_MASK(temp) >> 8;
-    data_write[1] = SPI_READ_MASK(temp) & 0xFF;
+    tx_buf[0] = SPI_READ_MASK(temp) >> 8;
+    tx_buf[1] = SPI_READ_MASK(temp) & 0xFF;
+    memset(&tx_buf[2], 0x00, data_size);
 
-    HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_RESET);
-    status |= HAL_SPI_Transmit(&hspi3, data_write, 2, DELAY_MS_1000);
-    status |= HAL_SPI_Receive(&hspi3, p_values + position, data_size, 2000);
-    HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_SET);
+    {
+      int32_t lock = -1;
+      if (osKernelGetState() == osKernelRunning)
+      {
+        lock = osKernelLock();
+      }
+      HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_RESET);
+      status |= HAL_SPI_TransmitReceive(&hspi3, tx_buf, rx_buf, (uint16_t)(data_size + 2u), 2000u);
+      HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_SET);
+      if (lock >= 0)
+      {
+        (void)osKernelRestoreLock(lock);
+      }
+    }
+
+    memcpy(p_values + position, &rx_buf[2], data_size);
   }
   return status;
 }
@@ -168,12 +205,26 @@ uint8_t VL53L8CX_RdMulti(VL53L8CX_Platform *p_platform,
 */
 uint8_t VL53L8CX_Reset_Sensor(VL53L8CX_Platform *p_platform)
 {
+  (void)p_platform;
   HAL_GPIO_WritePin(PA15_IMG_TOF_SPI3_NSS_GPIO_Port, PA15_IMG_TOF_SPI3_NSS_Pin, GPIO_PIN_SET);
+
+  /*
+   * Configurazione robusta SPI3 su STM32H7 + FreeRTOS per VL53L8CX:
+   * - Prescaler 4 -> 8 MHz / 4 = 2.0 MHz (entro il massimo 3.0 MHz da datasheet)
+   * - MasterKeepIOState ENABLE -> mantiene SCK idle HIGH (Mode 3) senza glitch
+   * - MasterReceiverAutoSusp ENABLE -> evita RX FIFO overrun sotto preemption FreeRTOS
+   */
+  hspi3.Init.BaudRatePrescaler      = SPI_BAUDRATEPRESCALER_4;
+  hspi3.Init.NSSPMode               = SPI_NSS_PULSE_DISABLE;
+  hspi3.Init.MasterReceiverAutoSusp = SPI_MASTER_RX_AUTOSUSP_ENABLE;
+  hspi3.Init.MasterKeepIOState      = SPI_MASTER_KEEP_IO_STATE_ENABLE;
+  (void)HAL_SPI_Init(&hspi3);
+
   /* Toggle EVK PWR EN pin */
   HAL_GPIO_WritePin(PB9_IMG_BRD_GPIO_PWR_EN_GPIO_Port, PB9_IMG_BRD_GPIO_PWR_EN_Pin, GPIO_PIN_RESET);
-  HAL_Delay(DELAY_MS_100);
+  vl53l8cx_delay_ms(DELAY_MS_100);
   HAL_GPIO_WritePin(PB9_IMG_BRD_GPIO_PWR_EN_GPIO_Port, PB9_IMG_BRD_GPIO_PWR_EN_Pin, GPIO_PIN_SET);
-  HAL_Delay(DELAY_MS_100);
+  vl53l8cx_delay_ms(DELAY_MS_100);
   return 0;
 }
 /**
@@ -207,6 +258,7 @@ void VL53L8CX_SwapBuffer(uint8_t *buffer,
 uint8_t VL53L8CX_WaitMs(VL53L8CX_Platform *p_platform,
                         uint32_t TimeMs)
 {
-  HAL_Delay(TimeMs);
+  (void)p_platform;
+  vl53l8cx_delay_ms(TimeMs);
   return 0;
 }
