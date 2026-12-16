@@ -27,6 +27,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "fsm_logic.h"
+#include "robokit_navigation.h"
 #include "robokit_sensors_test.h"
 #include "robokit_tof_test.h"
 #include <stdbool.h>
@@ -331,10 +332,15 @@ void OS_Task_Snsr_Start(void *argument)
 void OS_Task_Odomtry_Start(void *argument)
 {
   /* USER CODE BEGIN OS_Task_Odomtry_Start */
+  uint32_t tick;
+  Robokit_Nav_Init(1000.0f / (float)NAV_PERIOD_MS);
+  tick = osKernelGetTickCount();
   /* Infinite loop */
   for(;;)
   {
-    osDelay(1);
+    Robokit_Nav_Step(HAL_GetTick());
+    tick += NAV_PERIOD_MS;
+    osDelayUntil(tick);
   }
   /* USER CODE END OS_Task_Odomtry_Start */
 }
