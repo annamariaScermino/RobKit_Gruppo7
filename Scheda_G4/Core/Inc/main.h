@@ -57,7 +57,7 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define Trig3_Pin GPIO_PIN_14
+#define Trig3_Pin GPIO_PIN_7
 #define Trig3_GPIO_Port GPIOC
 #define ledYellow1_Pin GPIO_PIN_1
 #define ledYellow1_GPIO_Port GPIOC
@@ -75,7 +75,7 @@ void Error_Handler(void);
 #define echo3_GPIO_Port GPIOC
 #define Trig4_Pin GPIO_PIN_9
 #define Trig4_GPIO_Port GPIOC
-#define Trig2_Pin GPIO_PIN_14
+#define Trig2_Pin GPIO_PIN_10
 #define Trig2_GPIO_Port GPIOA
 #define Trig1_Pin GPIO_PIN_11
 #define Trig1_GPIO_Port GPIOC
