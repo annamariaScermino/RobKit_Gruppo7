@@ -22,6 +22,7 @@
 #define MAX_VEL_IMP_S   1506.0f     /* Limite velocità motore più lento (DX) [impulsi/s] */
 #define VEL_FILTER_ALPHA 0.25f      /* Filtro EMA su velocità per ridurre quantizzazione */
 #define FF_RAMP_REF     300.0f      /* Soglia rampa feedforward per riferimenti bassi */
+#define DECEL_MAX_IMP_S2 3765.0f    /* Decelerazione max frenata smooth [impulsi/s^2] (~0.4 s da MAX_VEL_IMP_S a 0, equiv. 0.5 m/s^2) */
 #define USE_CAN_REF     0           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
 
 /* Parametri PI Motore Sinistro (TIM3) */
@@ -34,10 +35,19 @@
 #define KI_DX           2.2124f     /* % / imp */
 #define FF_DX           24.5f       /* Feedforward zona morta [%] */
 
+/* Private typedef -----------------------------------------------------------*/
+typedef struct
+{
+  float ref;
+  uint8_t braking;
+} DecelRampState;
+
 /* Private variables ---------------------------------------------------------*/
 /* Variabili globali per acquisizione/controllo in STM32CubeMonitor */
-volatile float ref_vel_sx = 500.0f;   /* Riferimento velocità SX [impulsi/s] */
-volatile float ref_vel_dx = 500.0f;   /* Riferimento velocità DX [impulsi/s] */
+volatile float ref_vel_sx  = 500.0f;  /* Riferimento velocità SX [impulsi/s] */
+volatile float ref_vel_dx  = 500.0f;  /* Riferimento velocità DX [impulsi/s] */
+volatile float ramp_vel_sx = 0.0f;    /* Riferimento dopo rampa decelerazione SX [impulsi/s] */
+volatile float ramp_vel_dx = 0.0f;    /* Riferimento dopo rampa decelerazione DX [impulsi/s] */
 volatile float vel_sx     = 0.0f;   /* Velocità misurata SX [impulsi/s] */
 volatile float vel_dx     = 0.0f;   /* Velocità misurata DX [impulsi/s] */
 volatile float err_sx     = 0.0f;   /* Errore velocità SX [impulsi/s] */
@@ -45,15 +55,18 @@ volatile float err_dx     = 0.0f;   /* Errore velocità DX [impulsi/s] */
 volatile float pwm_sx     = 0.0f;   /* Comando PWM SX [-100..100 %] */
 volatile float pwm_dx     = 0.0f;   /* Comando PWM DX [-100..100 %] */
 
-/* Stato interno regolatori PI */
+/* Stato interno regolatori PI e rampe di decelerazione */
 static float integral_sx = 0.0f;
 static float integral_dx = 0.0f;
+static DecelRampState ramp_sx = {0.0f, 0u};
+static DecelRampState ramp_dx = {0.0f, 0u};
 static uint16_t prev_cnt_sx = 0;
 static uint16_t prev_cnt_dx = 0;
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static float ClampFloat(float val, float min_val, float max_val);
+static float ApplyDecelRamp(DecelRampState *state, float target, float meas, float decel_max);
 static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, float *integral, float *err_out);
 
 /**
@@ -152,6 +165,12 @@ int main(void)
       float r_sx = ClampFloat(ref_vel_sx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
       float r_dx = ClampFloat(ref_vel_dx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
 
+      /* 2b. Frenata smooth: rampa di decelerazione v(t) = v0 - a_max * t */
+      r_sx = ApplyDecelRamp(&ramp_sx, r_sx, vel_sx, DECEL_MAX_IMP_S2);
+      r_dx = ApplyDecelRamp(&ramp_dx, r_dx, vel_dx, DECEL_MAX_IMP_S2);
+      ramp_vel_sx = r_sx;
+      ramp_vel_dx = r_dx;
+
       /* 3. Calcolo regolatori PI indipendenti con feedforward e anti-windup */
       float e_sx = 0.0f;
       float e_dx = 0.0f;
@@ -161,10 +180,16 @@ int main(void)
       err_dx = e_dx;
 
 #if USE_CAN_REF
-      /* Stop, timeout o ENABLE spento: PWM a 0 e integrali azzerati,
+      /* Stop, timeout o ENABLE spento: PWM a 0, rampe e integrali azzerati,
        * senza aspettare che il PI porti la velocità a 0 */
       if (CanG40_MotorsEnabled() == 0u)
       {
+        ramp_sx.ref = 0.0f;
+        ramp_sx.braking = 0u;
+        ramp_dx.ref = 0.0f;
+        ramp_dx.braking = 0u;
+        ramp_vel_sx = 0.0f;
+        ramp_vel_dx = 0.0f;
         integral_sx = 0.0f;
         integral_dx = 0.0f;
         pwm_sx = 0.0f;
@@ -183,6 +208,53 @@ static float ClampFloat(float val, float min_val, float max_val)
   if (val > max_val) return max_val;
   if (val < min_val) return min_val;
   return val;
+}
+
+static float ApplyDecelRamp(DecelRampState *state, float target, float meas, float decel_max)
+{
+  float max_step = decel_max * TS_SEC;
+
+  if (state->ref > 0.0f && target < state->ref)
+  {
+    float stop_lim = (target > 0.0f) ? target : 0.0f;
+    float v0 = state->braking ? state->ref : ClampFloat(meas, stop_lim, state->ref);
+    float next = v0 - max_step;
+
+    if (next <= stop_lim)
+    {
+      state->ref = stop_lim;
+      state->braking = 0u;
+    }
+    else
+    {
+      state->ref = next;
+      state->braking = 1u;
+    }
+  }
+  else if (state->ref < 0.0f && target > state->ref)
+  {
+    float stop_lim = (target < 0.0f) ? target : 0.0f;
+    float v0 = state->braking ? state->ref : ClampFloat(meas, state->ref, stop_lim);
+    float next = v0 + max_step;
+
+    if (next >= stop_lim)
+    {
+      state->ref = stop_lim;
+      state->braking = 0u;
+    }
+    else
+    {
+      state->ref = next;
+      state->braking = 1u;
+    }
+  }
+  else
+  {
+    state->ref = target;
+    state->braking = 0u;
+  }
+
+  return state->ref;
 }
 
 static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, float *integral, float *err_out)
@@ -211,14 +283,24 @@ static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, 
 
   float u = p_term + i_next + ff;
 
-  /* Anti-windup per clamping */
+  /* Anti-windup per clamping con scarico dell'integrale:
+   * in saturazione congela l'integrale solo se l'errore spinge ulteriormente
+   * in saturazione; consente lo scarico quando l'errore ha segno opposto. */
   if (u > 100.0f)
   {
     u = 100.0f;
+    if (err < 0.0f)
+    {
+      *integral = i_next;
+    }
   }
   else if (u < -100.0f)
   {
     u = -100.0f;
+    if (err > 0.0f)
+    {
+      *integral = i_next;
+    }
   }
   else
   {
