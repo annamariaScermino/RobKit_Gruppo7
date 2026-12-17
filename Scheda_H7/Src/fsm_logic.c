@@ -10,8 +10,6 @@
  * 128 x 11 bit recessivi, qui lo si conta soltanto.
  */
 #include "fsm_logic.h"
-#include "imu_tilt.h"
-#include "robokit_accel.h"
 #include "main.h"
 #include "mcp2515.h"
 #include "robokit_navigation.h"
@@ -192,14 +190,6 @@ static void send_frames(void)
 
       if ((tilt_state == IMU_TILT_EMERGENCY_STOP) ||
           ((alarm_flags & H7_SNSR_ALARM_TILT_STOP) != 0u))
-  {
-    Robokit_AccelAxes_t axes_mg;
-    ImuTilt_t tilt;
-    if (Robokit_Accel_Read_mg(&axes_mg) == 0)
-    {
-      ImuTilt_Update((float)axes_mg.x, (float)axes_mg.y, (float)axes_mg.z, &tilt);
-      g_imu_tilt_dbg = tilt;
-      if (tilt.state == IMU_TILT_EMERGENCY_STOP)
       {
         uint8_t stop_data[CAN_COMM_DLC] = {0};
         can_comm_pack_stop(stop_data, 0x02u, MASTER_ID_H7, stop_seq++);
@@ -350,6 +340,7 @@ static uint8_t check_errors(void)
 void fsm_logic_init(void)
 {
   cycle_counter_start();
+  ImuTilt_DebounceInit(&s_tilt_flt);
   state = ST_INIT;
 }
 
