@@ -17,7 +17,7 @@ Sul firmware del controller ESP-NOW (`env:controller_espnow`, ESP32-S3-DevKitC-1
 - Con attenuazione `ADC_11db`, la tensione massima realmente misurabile dall'ADC1 dell'ESP32-S3 è circa **3.13 V** (non 3.30 V pieni): oltre questa soglia la conversione satura.
 
 ### Vantaggi di `analogReadMilliVolts(pin)`
-Sostituendo `analogRead()` con `analogReadMilliVolts()` in `src/controller/input_manager.cpp`:
+Sostituendo `analogRead()` con `analogReadMilliVolts()` in `src/input_manager.cpp`:
 - Viene sfruttata automaticamente la **calibrazione di fabbrica memorizzata negli eFuse** dell'ESP32-S3 (curve fitting Espressif), ottenendo una lettura molto più lineare e ripetibile.
 - Tutti i parametri (`center`, `min`, `max`, `deadzone`) sono espressi in **millivolt reali (`mV`)**, rendendo immediata la diagnostica hardware e la calibrazione.
 
@@ -26,7 +26,7 @@ Dalla diagnostica seriale sui joystick alimentati a 3.3 V sono stati rilevati:
 - **Centro a riposo**: `J1 ≈ (1511, 1594) mV`, `J2 ≈ (1519, 1528) mV` (autocalibrato ad ogni avvio con media su `CALIB_SAMPLES = 32` campioni).
 - **Zona morta**: `JOY_DEADZONE_MV = 40 mV` — mantiene stabilmente a `0` tutti gli assi a riposo senza oscillazioni.
 - **Escursione reale ai fine corsa**: **`0 mV .. 3133 mV`** su tutti gli assi.
-- **Limiti configurati** in `src/controller/controller_config.h`: `MIN_MV = 10 mV`, `MAX_MV = 3120 mV` (sfruttano l'intero range utile misurato dall'ADC, lasciando un micro-margine ai bordi per garantire sempre il raggiungimento di `±500`).
+- **Limiti configurati** in `src/controller_config.h`: `MIN_MV = 10 mV`, `MAX_MV = 3120 mV` (sfruttano l'intero range utile misurato dall'ADC, lasciando un micro-margine ai bordi per garantire sempre il raggiungimento di `±500`).
 
 *(Nota hardware: l'eventuale tratto meccanico residuo dove la tensione resta fissa a `0 mV` o `3133 mV` è dovuto al fine corsa elettrico del potenziometro e al tetto di `3133 mV` dell'ADC ESP32-S3; non può essere recuperato aumentando la scala numerica `±500`.)*
 
@@ -58,14 +58,14 @@ con parametro configurato **`JOY_SPEED_EXPO = 0.4f`** ($\alpha = 0.4$), poi risc
 - Con **`α = 0.4`** si ottiene un compromesso bilanciato: buona sensibilità alle basse velocità e progressione più uniforme fino a `±500`.
 
 ### Perché l'Expo è applicata solo a `J2` (velocità) e NON a `J1` (sterzo)
-Lo sterzo su 360° viene calcolato in `src/controller/main_controller.cpp` tramite `atan2(j1_y, j1_x)`. Applicare una curva non lineare separatamente agli assi $X$ e $Y$ di `J1` distorcerebbe l'angolo calcolato (schiacciandolo verso gli assi cardinali $0^\circ, 90^\circ, 180^\circ, 270^\circ$). Per questo **`J1` resta lineare** mentre **l'Expo è applicata solo a `J2`**.
+Lo sterzo su 360° viene calcolato in `src/main_controller.cpp` tramite `atan2(j1_y, j1_x)`. Applicare una curva non lineare separatamente agli assi $X$ e $Y$ di `J1` distorcerebbe l'angolo calcolato (schiacciandolo verso gli assi cardinali $0^\circ, 90^\circ, 180^\circ, 270^\circ$). Per questo **`J1` resta lineare** mentre **l'Expo è applicata solo a `J2`**.
 
 ---
 
 ## 4. Filtro EMA (`JOY_EMA_ENABLED = 1`, `JOY_EMA_ALPHA = 0.3f`)
 
 ### Scopo del filtro
-Oltre alla media locale su `ADC_SAMPLES = 8` campioni per singola lettura, abbiamo introdotto un filtro **EMA (Exponential Moving Average)** in `src/controller/input_manager.cpp` sui valori in millivolt prima della normalizzazione:
+Oltre alla media locale su `ADC_SAMPLES = 8` campioni per singola lettura, abbiamo introdotto un filtro **EMA (Exponential Moving Average)** in `src/input_manager.cpp` sui valori in millivolt prima della normalizzazione:
 
 $$y_t = \alpha \cdot x_t + (1 - \alpha) \cdot y_{t-1}$$
 
