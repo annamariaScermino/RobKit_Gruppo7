@@ -93,6 +93,46 @@ extern "C" {
 #ifndef H7_TOF_SIDE_WARN_MM
 #define H7_TOF_SIDE_WARN_MM          500      /**< Prossimita' laterale (settori Sinistra / Destra) [mm] */
 #endif
+#ifndef H7_TOF_FRONT_STOP_ENTER_MM
+#define H7_TOF_FRONT_STOP_ENTER_MM   150      /**< Arresto/inversione Front (col 2..5) <= 15 cm [mm] */
+#endif
+#ifndef H7_TOF_FRONT_STOP_EXIT_MM
+#define H7_TOF_FRONT_STOP_EXIT_MM    200      /**< Uscita arresto Front (isteresi +50 mm) [mm] */
+#endif
+#ifndef H7_TOF_SIDE_FREE_MIN_MM
+#define H7_TOF_SIDE_FREE_MIN_MM      250      /**< Distanza minima lato per scelta Left/Right [mm] */
+#endif
+
+/* --- Cliff Detection su righe basse pavimento (righe 5..7, colonne 2..5) --- */
+#ifndef H7_TOF_CLIFF_ROW_MIN
+#define H7_TOF_CLIFF_ROW_MIN         5u       /**< Prima riga fascia pavimento */
+#endif
+#ifndef H7_TOF_CLIFF_ROW_MAX
+#define H7_TOF_CLIFF_ROW_MAX         7u       /**< Ultima riga fascia pavimento */
+#endif
+#ifndef H7_TOF_CLIFF_COL_MIN
+#define H7_TOF_CLIFF_COL_MIN         2u       /**< Prima colonna fascia pavimento (allineata a Front) */
+#endif
+#ifndef H7_TOF_CLIFF_COL_MAX
+#define H7_TOF_CLIFF_COL_MAX         5u       /**< Ultima colonna fascia pavimento (allineata a Front) */
+#endif
+#ifndef H7_TOF_CLIFF_ENTER_MM
+#define H7_TOF_CLIFF_ENTER_MM        250      /**< Soglia Cliff Detection > 25 cm [mm] */
+#endif
+#ifndef H7_TOF_CLIFF_EXIT_MM
+#define H7_TOF_CLIFF_EXIT_MM         220      /**< Rientro pavimento sicuro <= 22 cm (isteresi) [mm] */
+#endif
+#ifndef H7_TOF_CLIFF_MIN_ZONES
+#define H7_TOF_CLIFF_MIN_ZONES       2u       /**< Minimo zone fascia cliff oltre soglia (scarta 1-pixel) */
+#endif
+#ifndef H7_TOF_DEBOUNCE_CLIFF_FRAMES
+#define H7_TOF_DEBOUNCE_CLIFF_FRAMES 2u       /**< 200 ms a 10 Hz */
+#endif
+
+/* Codifica percorso libero (best_free_side) per FSM Simulink */
+#define H7_TOF_FREE_NONE             0u       /**< Entrambi i lati bloccati (< H7_TOF_SIDE_FREE_MIN_MM) */
+#define H7_TOF_FREE_LEFT             1u       /**< Settore Sinistra (col 0..1) piu' libero */
+#define H7_TOF_FREE_RIGHT            2u       /**< Settore Destra (col 6..7) piu' libero */
 
 /* --- Debounce temporale (a 10 Hz: 1 frame = 100 ms) e timeout stale --- */
 #ifndef H7_TOF_DEBOUNCE_WARN_FRAMES
@@ -125,6 +165,8 @@ extern "C" {
 #define H7_TOF_ALARM_LEFT_CLOSE      (1u << 3) /**< Settore sinistro < H7_TOF_SIDE_WARN_MM */
 #define H7_TOF_ALARM_CENTER_CLOSE    (1u << 4) /**< Settore centrale < H7_TOF_WARN_ENTER_MM */
 #define H7_TOF_ALARM_RIGHT_CLOSE     (1u << 5) /**< Settore destro   < H7_TOF_SIDE_WARN_MM */
+#define H7_TOF_ALARM_FRONT_STOP      (1u << 6) /**< Settore Front (col 2..5) <= H7_TOF_FRONT_STOP_ENTER_MM (15 cm) */
+#define H7_TOF_ALARM_CLIFF_FRONT     (1u << 7) /**< Cliff Detection righe 5..7 > H7_TOF_CLIFF_ENTER_MM (25 cm) */
 
 typedef struct
 {
@@ -181,6 +223,13 @@ typedef struct
   /* Flag istantanei e allarmi debounced */
   uint8_t  sanity_flags;
   uint8_t  alarm_flags;
+
+  /* Segnali di percezione pronti per FSM Simulink (MSF_H7) */
+  int16_t  cliff_dist_mm;          /**< Distanza massima valida vista nella fascia pavimento 5..7 (-1 = vuoto) */
+  uint8_t  cliff_trigger_zones;    /**< Zone fascia pavimento > 250 mm o senza target */
+  uint8_t  front_stop_flag;        /**< 1 se Front (col 2..5) <= 15 cm (debounced + isteresi) */
+  uint8_t  tof_cliff_front_flag;   /**< 1 se Cliff Detection > 25 cm attiva (debounced + isteresi) */
+  uint8_t  best_free_side;         /**< H7_TOF_FREE_NONE / H7_TOF_FREE_LEFT / H7_TOF_FREE_RIGHT */
 
   /* Comandi azionabili da Live Watch (scrivere 1, si auto-azzerano) */
   uint8_t  cmd_reset_stats;

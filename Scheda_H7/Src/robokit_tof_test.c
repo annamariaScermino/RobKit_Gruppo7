@@ -28,21 +28,29 @@ static uint32_t last_frame_ms = 0u;
 static uint32_t init_ok_ms    = 0u;
 
 /* Stato debounce e isteresi */
-static uint16_t cnt_warn_enter = 0u;
-static uint16_t cnt_stop_enter = 0u;
-static uint16_t cnt_comm_err   = 0u;
-static uint8_t  warn_latched   = 0u;
-static uint8_t  stop_latched   = 0u;
-static uint8_t  fault_latched  = 0u;
+static uint16_t cnt_warn_enter     = 0u;
+static uint16_t cnt_stop_enter     = 0u;
+static uint16_t cnt_front_stop     = 0u;
+static uint16_t cnt_cliff_enter    = 0u;
+static uint16_t cnt_comm_err       = 0u;
+static uint8_t  warn_latched       = 0u;
+static uint8_t  stop_latched       = 0u;
+static uint8_t  front_stop_latched = 0u;
+static uint8_t  cliff_latched      = 0u;
+static uint8_t  fault_latched      = 0u;
 
 static void reset_debounce_state(void)
 {
-  cnt_warn_enter = 0u;
-  cnt_stop_enter = 0u;
-  cnt_comm_err   = 0u;
-  warn_latched   = 0u;
-  stop_latched   = 0u;
-  fault_latched  = 0u;
+  cnt_warn_enter     = 0u;
+  cnt_stop_enter     = 0u;
+  cnt_front_stop     = 0u;
+  cnt_cliff_enter    = 0u;
+  cnt_comm_err       = 0u;
+  warn_latched       = 0u;
+  stop_latched       = 0u;
+  front_stop_latched = 0u;
+  cliff_latched      = 0u;
+  fault_latched      = 0u;
 }
 
 static uint8_t debounce_update(uint8_t cond, uint16_t *cnt, uint16_t limit)
@@ -140,10 +148,15 @@ static void clear_matrices_and_summaries(void)
     }
   }
 
-  g_h7_tof.valid_zones_count = 0u;
-  g_h7_tof.roi_valid_count   = 0u;
-  g_h7_tof.close_zones_warn  = 0u;
-  g_h7_tof.close_zones_stop  = 0u;
+  g_h7_tof.valid_zones_count    = 0u;
+  g_h7_tof.roi_valid_count      = 0u;
+  g_h7_tof.close_zones_warn     = 0u;
+  g_h7_tof.close_zones_stop     = 0u;
+  g_h7_tof.cliff_dist_mm        = -1;
+  g_h7_tof.cliff_trigger_zones  = 0u;
+  g_h7_tof.front_stop_flag      = 0u;
+  g_h7_tof.tof_cliff_front_flag = 0u;
+  g_h7_tof.best_free_side       = H7_TOF_FREE_NONE;
 }
 
 static void clear_state(void)
@@ -337,6 +350,9 @@ static void process_valid_frame(uint32_t now_ms)
   uint8_t valid_total = 0u;
   uint8_t warn_zones = 0u;
   uint8_t stop_zones = 0u;
+  uint8_t cliff_drop_zones = 0u;
+  uint8_t cliff_floor_ok_zones = 0u;
+  int16_t cliff_max_mm = -1;
   int16_t roi_min = -1;
   uint8_t min_r = 0u;
   uint8_t min_c = 0u;
@@ -445,6 +461,32 @@ static void process_valid_frame(uint32_t now_ms)
       {
         g_h7_tof.dist_mm[r][c] = -1;
       }
+
+      /* Cliff Detection: fascia pavimento anteriore (righe 5..7, col 2..5) */
+      if ((r >= H7_TOF_CLIFF_ROW_MIN) && (r <= H7_TOF_CLIFF_ROW_MAX) &&
+          (c >= H7_TOF_CLIFF_COL_MIN) && (c <= H7_TOF_CLIFF_COL_MAX))
+      {
+        if (valid != 0u)
+        {
+          if ((cliff_max_mm < 0) || (d_mm > cliff_max_mm))
+          {
+            cliff_max_mm = d_mm;
+          }
+          if (d_mm > H7_TOF_CLIFF_ENTER_MM)
+          {
+            cliff_drop_zones++;
+          }
+          else if (d_mm <= H7_TOF_CLIFF_EXIT_MM)
+          {
+            cliff_floor_ok_zones++;
+          }
+        }
+        else if (nb_tgt == 0u)
+        {
+          /* Nessun target nella fascia pavimento: vuoto/gradino oltre portata */
+          cliff_drop_zones++;
+        }
+      }
     }
   }
 
@@ -512,6 +554,61 @@ static void process_valid_frame(uint32_t now_ms)
     }
   }
 
+  /* Isteresi + debounce per Front Stop a 15 cm (colonne 2..5) */
+  if (front_stop_latched == 0u)
+  {
+    uint8_t cond_fstop = ((center_min >= 0) && (center_min <= H7_TOF_FRONT_STOP_ENTER_MM)) ? 1u : 0u;
+    if (debounce_update(cond_fstop, &cnt_front_stop, H7_TOF_DEBOUNCE_STOP_FRAMES) != 0u)
+    {
+      front_stop_latched = 1u;
+    }
+  }
+  else
+  {
+    if ((center_min < 0) || (center_min >= H7_TOF_FRONT_STOP_EXIT_MM))
+    {
+      front_stop_latched = 0u;
+      cnt_front_stop     = 0u;
+    }
+  }
+
+  /* Isteresi + debounce per Cliff Detection a 25 cm (righe 5..7, col 2..5) */
+  if (cliff_latched == 0u)
+  {
+    uint8_t cond_cliff = (cliff_drop_zones >= H7_TOF_CLIFF_MIN_ZONES) ? 1u : 0u;
+    if (debounce_update(cond_cliff, &cnt_cliff_enter, H7_TOF_DEBOUNCE_CLIFF_FRAMES) != 0u)
+    {
+      cliff_latched = 1u;
+    }
+  }
+  else
+  {
+    if ((cliff_drop_zones < H7_TOF_CLIFF_MIN_ZONES) &&
+        (cliff_floor_ok_zones >= H7_TOF_CLIFF_MIN_ZONES))
+    {
+      cliff_latched   = 0u;
+      cnt_cliff_enter = 0u;
+    }
+  }
+
+  /* Scelta percorso libero (Left col 0..1 vs Right col 6..7) */
+  {
+    int16_t eff_left  = (left_min  < 0) ? (int16_t)(H7_TOF_MAX_VALID_MM + 1) : left_min;
+    int16_t eff_right = (right_min < 0) ? (int16_t)(H7_TOF_MAX_VALID_MM + 1) : right_min;
+    if ((eff_left < H7_TOF_SIDE_FREE_MIN_MM) && (eff_right < H7_TOF_SIDE_FREE_MIN_MM))
+    {
+      g_h7_tof.best_free_side = H7_TOF_FREE_NONE;
+    }
+    else if (eff_left >= eff_right)
+    {
+      g_h7_tof.best_free_side = H7_TOF_FREE_LEFT;
+    }
+    else
+    {
+      g_h7_tof.best_free_side = H7_TOF_FREE_RIGHT;
+    }
+  }
+
   if (warn_latched != 0u)
   {
     alarms |= H7_TOF_ALARM_OBSTACLE_WARN;
@@ -532,12 +629,24 @@ static void process_valid_frame(uint32_t now_ms)
   {
     alarms |= H7_TOF_ALARM_RIGHT_CLOSE;
   }
+  if (front_stop_latched != 0u)
+  {
+    alarms |= H7_TOF_ALARM_FRONT_STOP;
+  }
+  if (cliff_latched != 0u)
+  {
+    alarms |= H7_TOF_ALARM_CLIFF_FRONT;
+  }
 
   cnt_comm_err  = 0u;
   fault_latched = 0u;
 
-  g_h7_tof.sanity_flags = flags;
-  g_h7_tof.alarm_flags  = alarms;
+  g_h7_tof.cliff_dist_mm        = cliff_max_mm;
+  g_h7_tof.cliff_trigger_zones  = cliff_drop_zones;
+  g_h7_tof.front_stop_flag      = front_stop_latched;
+  g_h7_tof.tof_cliff_front_flag = cliff_latched;
+  g_h7_tof.sanity_flags         = flags;
+  g_h7_tof.alarm_flags          = alarms;
 }
 
 void Robokit_ToFTest_Step(uint32_t now_ms)
