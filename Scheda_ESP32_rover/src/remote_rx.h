@@ -4,7 +4,7 @@
  *          contenuto del frame CAN 0x040. Non usa Arduino, così si prova
  *          anche sul PC (Scheda_G4/Tests/test_esp32_remote_rx.c).
  *
- * Il radiocomando (src/controller) manda due pacchetti:
+ * Il radiocomando (Scheda_ESP32_joystick) manda due pacchetti:
  * - ControllerPacket ogni 20 ms: assi ±JOY_SCALE_MAX, switch, pulsanti,
  *   mode_flags (retro 180°, E-STOP, rotazione in corso, AUTOPILOT);
  * - SupervisorCmdPacket a evento quando si preme un pulsante (P3 E-STOP
@@ -18,7 +18,7 @@
 
 #include <stdint.h>
 #include "can_comm.h"
-#include "controller/controller_config.h"
+#include "espnow_protocol.h"
 
 #ifdef __cplusplus
 extern "C" {

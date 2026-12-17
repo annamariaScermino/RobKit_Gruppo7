@@ -15,15 +15,16 @@ nella catena di comunicazione.
 | G40 (STM32G474) | controllo motori: PI di velocità, encoder TIM3/TIM4, Sabertooth 2x12 su LPUART1 | FDCAN2 (PB13 TX, PB12 RX) |
 | ESP32-S3 rover | riceve il radiocomando via ESP-NOW e lo mette sul CAN | TWAI (GPIO4 TX, GPIO5 RX) |
 
-Il radiocomando è una seconda ESP32-S3 (joystick e pulsanti, codice in
-`Scheda_ESP32/src/controller`, env `controller_espnow`) che manda un pacchetto
-ESP-NOW ogni 20 ms all'ESP32 del rover (env `rymcu-esp32-s3-devkitc-1`), più un
+Il radiocomando è una seconda ESP32-S3 (joystick e pulsanti, progetto
+PlatformIO `Scheda_ESP32_joystick`) che manda un pacchetto ESP-NOW ogni 20 ms
+all'ESP32 del rover (progetto `Scheda_ESP32_rover`), più un
 pacchetto comando quando si preme un pulsante. Joystick montati ruotati di 180°:
 J2 asse X = velocità, J1 = sterzo. P1 = MANUALE/AUTOPILOT, P2 = retromarcia
 diretta o con rotazione di 180°, P3 = E-STOP, P1+P2 tenuti 1 s = riarmo
-(dettagli in `Scheda_ESP32/REPORT_JOYSTICK.md`). L'ESP32 del rover mette tutto
-nello 0x040 (`Scheda_ESP32/src/remote_rx.c`); un comando fa partire subito uno
-0x040 in più. L'ESP32 non manda lo 0x010: E-STOP, riarmo, AUTOPILOT e
+(dettagli in `Scheda_ESP32_joystick/REPORT_JOYSTICK.md`). L'ESP32 del rover mette tutto
+nello 0x040 (`Scheda_ESP32_rover/src/remote_rx.c`); un comando fa partire subito uno
+0x040 in più. Il formato dei pacchetti è in `espnow_protocol.h`, uguale nei due
+progetti. L'ESP32 non manda lo 0x010: E-STOP, riarmo, AUTOPILOT e
 rotazione di 180° li devono gestire i supervisori (H7, G4), non ancora fatto;
 per ora l'H7 smette solo di guidare col joystick in E-STOP e AUTOPILOT.
 
