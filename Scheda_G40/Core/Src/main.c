@@ -23,6 +23,8 @@
 #define VEL_FILTER_ALPHA 0.25f      /* Filtro EMA su velocità per ridurre quantizzazione */
 #define FF_RAMP_REF     300.0f      /* Soglia rampa feedforward per riferimenti bassi */
 #define DECEL_MAX_IMP_S2 3765.0f    /* Decelerazione max frenata smooth [impulsi/s^2] (~0.4 s da MAX_VEL_IMP_S a 0, equiv. 0.5 m/s^2) */
+#define STOP_REF_DEADBAND 1.0f      /* Soglia riferimento nullo per reset PI [impulsi/s] */
+#define STOP_VEL_DEADBAND 30.0f     /* Soglia velocità EMA ferma (> 1 imp/10ms * alpha) [impulsi/s] */
 #define USE_CAN_REF     0           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
 
 /* Parametri PI Motore Sinistro (TIM3) */
@@ -66,6 +68,7 @@ static uint16_t prev_cnt_dx = 0;
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static float ClampFloat(float val, float min_val, float max_val);
+static float AbsFloat(float val);
 static float ApplyDecelRamp(DecelRampState *state, float target, float meas, float decel_max);
 static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, float *integral, float *err_out);
 
@@ -161,29 +164,18 @@ int main(void)
       vel_sx = VEL_FILTER_ALPHA * raw_vel_sx + (1.0f - VEL_FILTER_ALPHA) * vel_sx;
       vel_dx = VEL_FILTER_ALPHA * raw_vel_dx + (1.0f - VEL_FILTER_ALPHA) * vel_dx;
 
-      /* 2. Saturazione riferimenti al limite del motore più lento */
-      float r_sx = ClampFloat(ref_vel_sx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
-      float r_dx = ClampFloat(ref_vel_dx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
-
-      /* 2b. Frenata smooth: rampa di decelerazione v(t) = v0 - a_max * t */
-      r_sx = ApplyDecelRamp(&ramp_sx, r_sx, vel_sx, DECEL_MAX_IMP_S2);
-      r_dx = ApplyDecelRamp(&ramp_dx, r_dx, vel_dx, DECEL_MAX_IMP_S2);
-      ramp_vel_sx = r_sx;
-      ramp_vel_dx = r_dx;
-
-      /* 3. Calcolo regolatori PI indipendenti con feedforward e anti-windup */
-      float e_sx = 0.0f;
-      float e_dx = 0.0f;
-      pwm_sx = ComputePI(r_sx, vel_sx, KP_SX, KI_SX, FF_SX, &integral_sx, &e_sx);
-      pwm_dx = ComputePI(r_dx, vel_dx, KP_DX, KI_DX, FF_DX, &integral_dx, &e_dx);
-      err_sx = e_sx;
-      err_dx = e_dx;
-
+      uint8_t motors_stop = 0u;
 #if USE_CAN_REF
-      /* Stop, timeout o ENABLE spento: PWM a 0, rampe e integrali azzerati,
-       * senza aspettare che il PI porti la velocità a 0 */
       if (CanG40_MotorsEnabled() == 0u)
       {
+        motors_stop = 1u;
+      }
+#endif
+
+      if (motors_stop != 0u)
+      {
+        /* Stop immediato (0x010, timeout o ENABLE spento): PWM a 0, rampe e integrali
+         * azzerati senza eseguire ApplyDecelRamp/ComputePI (evita valori intermedi in RAM). */
         ramp_sx.ref = 0.0f;
         ramp_sx.braking = 0u;
         ramp_dx.ref = 0.0f;
@@ -192,10 +184,31 @@ int main(void)
         ramp_vel_dx = 0.0f;
         integral_sx = 0.0f;
         integral_dx = 0.0f;
+        err_sx = 0.0f;
+        err_dx = 0.0f;
         pwm_sx = 0.0f;
         pwm_dx = 0.0f;
       }
-#endif
+      else
+      {
+        /* 2. Saturazione riferimenti al limite del motore più lento */
+        float r_sx = ClampFloat(ref_vel_sx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
+        float r_dx = ClampFloat(ref_vel_dx, -MAX_VEL_IMP_S, MAX_VEL_IMP_S);
+
+        /* 2b. Frenata smooth: rampa di decelerazione v(t) = v0 - a_max * t */
+        r_sx = ApplyDecelRamp(&ramp_sx, r_sx, vel_sx, DECEL_MAX_IMP_S2);
+        r_dx = ApplyDecelRamp(&ramp_dx, r_dx, vel_dx, DECEL_MAX_IMP_S2);
+        ramp_vel_sx = r_sx;
+        ramp_vel_dx = r_dx;
+
+        /* 3. Calcolo regolatori PI indipendenti con feedforward e anti-windup */
+        float e_sx = 0.0f;
+        float e_dx = 0.0f;
+        pwm_sx = ComputePI(r_sx, vel_sx, KP_SX, KI_SX, FF_SX, &integral_sx, &e_sx);
+        pwm_dx = ComputePI(r_dx, vel_dx, KP_DX, KI_DX, FF_DX, &integral_dx, &e_dx);
+        err_sx = e_sx;
+        err_dx = e_dx;
+      }
 
       /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Packetized Serial 38400 baud) */
       Sabertooth_Drive(pwm_sx, pwm_dx);
@@ -208,6 +221,11 @@ static float ClampFloat(float val, float min_val, float max_val)
   if (val > max_val) return max_val;
   if (val < min_val) return min_val;
   return val;
+}
+
+static float AbsFloat(float val)
+{
+  return (val < 0.0f) ? -val : val;
 }
 
 static float ApplyDecelRamp(DecelRampState *state, float target, float meas, float decel_max)
@@ -262,7 +280,10 @@ static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, 
   float err = ref - meas;
   *err_out = err;
 
-  if (ref == 0.0f && meas == 0.0f)
+  /* Deadzone di arresto: azzera integrale e PWM quando riferimento è nullo e
+   * la velocità EMA è sotto soglia di fermo (evita PWM residuo da decadimento
+   * asintotico EMA o dopo stallo/taglio batteria). */
+  if (AbsFloat(ref) < STOP_REF_DEADBAND && AbsFloat(meas) < STOP_VEL_DEADBAND)
   {
     *integral = 0.0f;
     return 0.0f;
