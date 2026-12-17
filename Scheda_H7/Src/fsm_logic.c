@@ -10,6 +10,8 @@
  * 128 x 11 bit recessivi, qui lo si conta soltanto.
  */
 #include "fsm_logic.h"
+#include "imu_tilt.h"
+#include "robokit_accel.h"
 #include "main.h"
 #include "mcp2515.h"
 #include "robokit_navigation.h"
@@ -62,8 +64,11 @@ static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
 static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
-#if CAN_HW_TEST == 3
 static uint8_t  stop_seq;
+
+/* Variabile globale per il monitoraggio in Live Expressions (STM32CubeIDE) */
+volatile ImuTilt_t g_imu_tilt_dbg;
+#if CAN_HW_TEST == 3
 static uint8_t  stop_done;
 #endif
 #if CAN_HW_TEST == 2
@@ -148,6 +153,31 @@ static void send_frames(void)
 #else
   Robokit_Nav_GetMotorCmd(&cmd);
   cmd.master_id = MASTER_ID_H7;
+
+  {
+    Robokit_AccelAxes_t axes_mg;
+    ImuTilt_t tilt;
+    if (Robokit_Accel_Read_mg(&axes_mg) == 0)
+    {
+      ImuTilt_Update((float)axes_mg.x, (float)axes_mg.y, (float)axes_mg.z, &tilt);
+      g_imu_tilt_dbg = tilt;
+      if (tilt.state == IMU_TILT_EMERGENCY_STOP)
+      {
+        uint8_t stop_data[CAN_COMM_DLC] = {0};
+        can_comm_pack_stop(stop_data, 0x02u, MASTER_ID_H7, stop_seq++);
+        (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, stop_data);
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
+        cmd.flag &= (uint8_t)(~CAN_CMD_FLAG_ENABLE);
+      }
+      else if (tilt.state == IMU_TILT_DYNAMIC_BRAKE)
+      {
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
+        cmd.flag |= CAN_CMD_FLAG_ENABLE;
+      }
+    }
+  }
 #endif
 
   k++;
