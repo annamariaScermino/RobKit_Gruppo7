@@ -29,7 +29,7 @@ extern "C" {
 
 #ifndef SENSORS_TEST_VCP_LOG
 #ifdef STM32H725xx
-#define SENSORS_TEST_VCP_LOG  1
+#define SENSORS_TEST_VCP_LOG  0
 #else
 #define SENSORS_TEST_VCP_LOG  0
 #endif

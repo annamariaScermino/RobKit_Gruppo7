@@ -13,6 +13,18 @@
 #include "main.h"
 #include "mcp2515.h"
 #include "robokit_navigation.h"
+#include "robokit_sensors_test.h"
+#include "imu_tilt.h"
+
+#ifdef STM32H725xx
+#include "FreeRTOS.h"
+#include "task.h"
+#define FSM_ENTER_CRIT()  taskENTER_CRITICAL()
+#define FSM_EXIT_CRIT()   taskEXIT_CRITICAL()
+#else
+#define FSM_ENTER_CRIT()  do { } while (0)
+#define FSM_EXIT_CRIT()   do { } while (0)
+#endif
 
 #define ST_INIT   0x00u
 #define ST_RUN    0x01u
@@ -62,8 +74,12 @@ static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
 static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
-#if CAN_HW_TEST == 3
 static uint8_t  stop_seq;
+static ImuTilt_Debounce_t s_tilt_flt;
+
+/* Variabile globale per il monitoraggio in Live Expressions (STM32CubeIDE) */
+volatile ImuTilt_t g_imu_tilt_dbg;
+#if CAN_HW_TEST == 3
 static uint8_t  stop_done;
 #endif
 #if CAN_HW_TEST == 2
@@ -148,6 +164,48 @@ static void send_frames(void)
 #else
   Robokit_Nav_GetMotorCmd(&cmd);
   cmd.master_id = MASTER_ID_H7;
+
+  /* Snapshot atomico da g_h7_sensors (nessuna lettura diretta su I2C1, assi gia' nel frame corpo) */
+  {
+    Robokit_ImuBody_t imu_body;
+    uint8_t imu_ready;
+    uint8_t tilt_valid;
+    uint8_t alarm_flags;
+
+    FSM_ENTER_CRIT();
+    imu_body    = g_h7_sensors.imu_body;
+    imu_ready   = g_h7_sensors.imu_ready;
+    tilt_valid  = g_h7_sensors.tilt_valid;
+    alarm_flags = g_h7_sensors.alarm_flags;
+    FSM_EXIT_CRIT();
+
+    if (imu_ready != 0u)
+    {
+      ImuTiltState_t tilt_state = ImuTilt_Step(imu_body.ax_g,
+                                               imu_body.ay_g,
+                                               imu_body.az_g,
+                                               tilt_valid,
+                                               &s_tilt_flt);
+      g_imu_tilt_dbg = s_tilt_flt.raw;
+
+      if ((tilt_state == IMU_TILT_EMERGENCY_STOP) ||
+          ((alarm_flags & H7_SNSR_ALARM_TILT_STOP) != 0u))
+      {
+        uint8_t stop_data[CAN_COMM_DLC] = {0};
+        can_comm_pack_stop(stop_data, 0x02u, MASTER_ID_H7, stop_seq++);
+        (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, stop_data);
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
+        cmd.flag &= (uint8_t)(~CAN_CMD_FLAG_ENABLE);
+      }
+      else if (tilt_state == IMU_TILT_DYNAMIC_BRAKE)
+      {
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
+        cmd.flag |= CAN_CMD_FLAG_ENABLE;
+      }
+    }
+  }
 #endif
 
   k++;
