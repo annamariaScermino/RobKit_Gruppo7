@@ -27,7 +27,7 @@ extern "C" {
 /* ==================== PARAMETRI MECCANICI (CALIBRABILI) ==================== */
 
 #ifndef ROVER_WHEEL_DIAMETER_M
-#define ROVER_WHEEL_DIAMETER_M    0.065f   /**< Diametro ruota [m] (default 65 mm) */
+#define ROVER_WHEEL_DIAMETER_M    0.063f   /**< Diametro ruota [m] (misurato: 6.3 cm) */
 #endif
 
 #ifndef ROVER_WHEEL_RADIUS_M
@@ -35,11 +35,11 @@ extern "C" {
 #endif
 
 #ifndef ROVER_TRACK_WIDTH_M
-#define ROVER_TRACK_WIDTH_M       0.14f    /**< Carreggiata L tra i centri ruota [m] */
+#define ROVER_TRACK_WIDTH_M       0.192f   /**< Carreggiata L tra i centri ruota [m] (misurata: 19.2 cm) */
 #endif
 
 #ifndef ROVER_ENC_TICKS_PER_REV
-#define ROVER_ENC_TICKS_PER_REV   1440.0f  /**< Impulsi encoder per giro ruota (x4) */
+#define ROVER_ENC_TICKS_PER_REV   1144.0f  /**< Impulsi encoder per giro ruota (x4, misurati: DX=1120, SX=1167) */
 #endif
 
 #ifndef ROVER_MAX_VEL_IMP_S

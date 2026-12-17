@@ -19,7 +19,7 @@ void ImuTilt_Update(float ax, float ay, float az, ImuTilt_t *out)
     return;
   }
 
-  /* Calcolo Pitch e Roll dall'accelerometro (nel frame corpo del rover) */
+  /* Calcolo Pitch e Roll dall'accelerometro (indipendente dall'unità: mg o m/s^2) */
   float denom = sqrtf((ay * ay) + (az * az));
   out->pitch_deg = atan2f(-ax, denom) * RAD_TO_DEG;
   out->roll_deg  = atan2f(ay, az) * RAD_TO_DEG;

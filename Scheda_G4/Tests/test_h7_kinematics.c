@@ -52,8 +52,8 @@ static void test_kinematics(void)
 
   /* 2. Rotazione sul posto antioraria (w > 0 => v_R > 0, v_L < 0) */
   Kinematics_UnicycleToWheels(&cfg, 0.0f, 2.0f, &v_l, &v_r);
-  CHECK(nearf(v_l, -0.14f, 1e-6f));
-  CHECK(nearf(v_r,  0.14f, 1e-6f));
+  CHECK(nearf(v_l, -cfg.track_width_m, 1e-6f));
+  CHECK(nearf(v_r,  cfg.track_width_m, 1e-6f));
 
   /* 3. Round-trip inversa -> diretta */
   Kinematics_UnicycleToWheels(&cfg, 0.15f, -1.2f, &v_l, &v_r);

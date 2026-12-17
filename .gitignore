@@ -13,6 +13,7 @@
 *.su
 *.cyclo
 *.a
+!Scheda_H7/Middlewares/ST/STM32_MotionEC_Library/Lib/*.a
 
 # Firmware and executable outputs
 *.elf
