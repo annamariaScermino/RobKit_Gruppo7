@@ -1,6 +1,6 @@
 /**
  * @file    status_led.cpp
- * @brief   Implementazione non bloccante del LED RGB WS2812 integrato tramite rgbLedWrite().
+ * @brief   Implementazione non bloccante del LED RGB WS2812 integrato tramite neopixelWrite() (c'è sia in Arduino-ESP32 2.x, usato da PlatformIO, sia in 3.x).
  */
 #include "status_led.h"
 #include "controller_config.h"
@@ -21,20 +21,20 @@ static void write_mode_color(StatusLedMode mode, bool on)
 {
   if (!on)
   {
-    rgbLedWrite(PIN_STATUS_LED, 0u, 0u, 0u);
+    neopixelWrite(PIN_STATUS_LED, 0u, 0u, 0u);
     return;
   }
 
   const uint8_t b = (uint8_t)STATUS_LED_BRIGHT;
   switch (mode)
   {
-    case LED_STATE_BOOT_CALIB: rgbLedWrite(PIN_STATUS_LED, b,  b,  b ); break; /* Bianco */
-    case LED_STATE_RUN_DIRECT: rgbLedWrite(PIN_STATUS_LED, 0u, b,  0u); break; /* Verde */
-    case LED_STATE_RUN_ROT180: rgbLedWrite(PIN_STATUS_LED, 0u, 0u, b ); break; /* Blu */
-    case LED_STATE_PIVOT_180:  rgbLedWrite(PIN_STATUS_LED, b,  b,  0u); break; /* Giallo */
-    case LED_STATE_ESTOP:      rgbLedWrite(PIN_STATUS_LED, b,  0u, 0u); break; /* Rosso */
-    case LED_STATE_RECOVERY:   rgbLedWrite(PIN_STATUS_LED, b,  0u, b ); break; /* Viola */
-    default:                   rgbLedWrite(PIN_STATUS_LED, 0u, 0u, 0u); break;
+    case LED_STATE_BOOT_CALIB: neopixelWrite(PIN_STATUS_LED, b,  b,  b ); break; /* Bianco */
+    case LED_STATE_RUN_DIRECT: neopixelWrite(PIN_STATUS_LED, 0u, b,  0u); break; /* Verde */
+    case LED_STATE_RUN_ROT180: neopixelWrite(PIN_STATUS_LED, 0u, 0u, b ); break; /* Blu */
+    case LED_STATE_PIVOT_180:  neopixelWrite(PIN_STATUS_LED, b,  b,  0u); break; /* Giallo */
+    case LED_STATE_ESTOP:      neopixelWrite(PIN_STATUS_LED, b,  0u, 0u); break; /* Rosso */
+    case LED_STATE_RECOVERY:   neopixelWrite(PIN_STATUS_LED, b,  0u, b ); break; /* Viola */
+    default:                   neopixelWrite(PIN_STATUS_LED, 0u, 0u, 0u); break;
   }
 }
 

@@ -46,6 +46,13 @@ extern "C" {
 #define CAN_REM_FLAG_J2_SW       0x04u
 #define CAN_REM_FLAG_BTN_SHIFT   3u     /**< BTN1..BTN3 nei bit 3..5 */
 
+/* Campo mode di 0x040: stato del radiocomando, in B5 bit 3..6 */
+#define CAN_REM_MODE_REV_ROT180  0x01u  /**< P2: retromarcia con rotazione di 180° */
+#define CAN_REM_MODE_ESTOP       0x02u  /**< P3: E-STOP, il supervisore manda lo 0x010 */
+#define CAN_REM_MODE_PIVOT_180   0x04u  /**< rotazione di 180° sul posto richiesta */
+#define CAN_REM_MODE_AUTOPILOT   0x08u  /**< P1: 0 = MANUALE, 1 = AUTOPILOT */
+#define CAN_REM_MODE_SHIFT       3u
+
 /* Flag in B4 di 0x050 */
 #define CAN_MST_FLAG_ENABLE      0x01u  /**< riferimenti dal CAN applicati */
 #define CAN_MST_FLAG_STOP        0x02u  /**< stop 0x010 attivo */
@@ -80,6 +87,7 @@ typedef struct
   uint8_t flag;       /**< CAN_REM_FLAG_* */
   uint8_t btn_events; /**< bit 0..2: pressioni BTN1..BTN3 dall'ultimo frame */
   uint8_t age_10ms;   /**< età dell'ultimo pacchetto ESP-NOW, in 10 ms (255 = vecchio) */
+  uint8_t mode;       /**< CAN_REM_MODE_* (stato del radiocomando) */
 } CanRemoteCmd;
 
 /** Contenuto di 0x050. */
@@ -132,7 +140,7 @@ void can_comm_unpack_motor_cmd(const uint8_t data[8], CanMotorCmd *c);
 
 /**
  * @brief 0x040: B0 j1_x, B1 j1_y, B2 j2_x, B3 j2_y, B4 flag,
- *        B5 btn_events, B6 seq, B7 age_10ms.
+ *        B5 btn_events (bit 0..2) e mode (bit 3..6), B6 seq, B7 age_10ms.
  */
 void can_comm_pack_remote(uint8_t out[8], const CanRemoteCmd *r, uint8_t seq);
 void can_comm_unpack_remote(const uint8_t data[8], CanRemoteCmd *r);

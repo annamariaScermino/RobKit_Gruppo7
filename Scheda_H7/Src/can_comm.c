@@ -142,7 +142,8 @@ void can_comm_pack_remote(uint8_t out[8], const CanRemoteCmd *r, uint8_t seq)
   out[2] = (uint8_t)r->j2_x;
   out[3] = (uint8_t)r->j2_y;
   out[B_FLAG]  = r->flag;
-  out[5]       = r->btn_events;
+  out[5]       = (uint8_t)((r->btn_events & 0x07u) |
+                           ((r->mode & 0x0Fu) << CAN_REM_MODE_SHIFT));
   out[B_SEQ]   = seq;
   out[7]       = r->age_10ms;
 }
@@ -154,7 +155,8 @@ void can_comm_unpack_remote(const uint8_t data[8], CanRemoteCmd *r)
   r->j2_x       = (int8_t)data[2];
   r->j2_y       = (int8_t)data[3];
   r->flag       = data[B_FLAG];
-  r->btn_events = data[5];
+  r->btn_events = (uint8_t)(data[5] & 0x07u);
+  r->mode       = (uint8_t)((data[5] >> CAN_REM_MODE_SHIFT) & 0x0Fu);
   r->age_10ms   = data[7];
 }
 

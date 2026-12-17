@@ -3,8 +3,11 @@
  * @brief   ESP32-S3 del rover: nodo CAN (TWAI) e ricevitore ESP-NOW del radiocomando.
  *
  * - ESP-NOW -> CAN: ogni 20 ms l'ultimo pacchetto del radiocomando diventa
- *   il frame 0x040 (joystick e pulsanti) per H7 e G4. Se non arrivano
- *   pacchetti da REMOTE_TIMEOUT_MS il bit LINK_OK va a 0 e assi e pulsanti a 0.
+ *   il frame 0x040 (joystick, pulsanti e modo: E-STOP, AUTOPILOT, retro 180°)
+ *   per H7 e G4. Un comando a evento del radiocomando (P1, P2, P3, riarmo)
+ *   fa partire subito uno 0x040 in più. Se non arrivano pacchetti da
+ *   REMOTE_RX_TIMEOUT_MS il bit LINK_OK va a 0 e assi, pulsanti e modo a 0.
+ *   La conversione è in remote_rx.c (provata sul PC).
  * - CAN: conta i frame 0x020, 0x021, 0x030, 0x050 per la diagnostica.
  * - Ogni secondo i contatori sulla console USB (porta "USB" della DevKit).
  */
@@ -13,14 +16,13 @@
 #include <esp_now.h>
 #include "driver/twai.h"
 #include "can_comm.h"
-#include "controller/controller_config.h"   /* ControllerPacket del radiocomando */
+#include "remote_rx.h"
 #include "fsm_logic.h"
 
 #define CAN_TX_PIN 4
 #define CAN_RX_PIN 5
 
 #define REMOTE_PERIOD_MS     20u    /* periodo del frame 0x040 */
-#define REMOTE_TIMEOUT_MS    100u   /* oltre questo il radiocomando è perso */
 #define STATS_PERIOD_MS      1000u
 
 /* Contatori del test di comunicazione */
@@ -30,32 +32,29 @@ static uint32_t can_tx_ok, can_tx_fail, bus_off;
 static uint8_t  remote_seq;
 static uint32_t last_remote_ms, last_print_ms;
 
-/* Ultimo pacchetto ESP-NOW: lo scrive la callback del Wi-Fi, lo legge il loop. */
+/* Stato del radiocomando: lo scrive la callback del Wi-Fi, lo legge il loop. */
 static portMUX_TYPE       rx_mux = portMUX_INITIALIZER_UNLOCKED;
-static ControllerPacket   rx_pkt;
-static uint32_t           rx_ms;        /* millis() dell'ultimo pacchetto valido */
-static uint8_t            rx_valid;     /* 0 finché non arriva il primo */
-static uint8_t            rx_events;    /* pressioni accumulate tra due 0x040 */
-static volatile uint32_t  espnow_rx, espnow_bad;
+static RemoteRx           rx;
+static volatile uint8_t   rx_send_now;  /* comando arrivato: 0x040 subito */
+static volatile uint32_t  espnow_rx;
 static uint8_t            espnow_ready;
 
 static void on_espnow_rx(const uint8_t *data, int len)
 {
-  ControllerPacket p;
+  int r;
+  uint32_t now = millis();
 
-  if ((len != (int)sizeof(ControllerPacket)) || (data[0] != PACKET_MAGIC))
-  {
-    espnow_bad++;
-    return;
-  }
-  memcpy(&p, data, sizeof p);
   portENTER_CRITICAL(&rx_mux);
-  rx_pkt = p;
-  rx_ms = millis();
-  rx_valid = 1u;
-  rx_events |= p.btn_events;   /* nessuna pressione si perde tra due frame CAN */
+  r = remote_rx_feed(&rx, data, len, now);
+  if (r > 0)
+  {
+    rx_send_now = 1u;
+  }
   portEXIT_CRITICAL(&rx_mux);
-  espnow_rx++;
+  if (r >= 0)
+  {
+    espnow_rx++;
+  }
 }
 
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && (ESP_ARDUINO_VERSION_MAJOR >= 3)
@@ -87,44 +86,15 @@ static void espnow_start(void)
   }
 }
 
-/* Asse del joystick da -1000..+1000 a -100..+100 */
-static int8_t axis_pct(int16_t v)
-{
-  if (v > 1000)  { v = 1000; }
-  if (v < -1000) { v = -1000; }
-  return (int8_t)(v / 10);
-}
-
 static void send_remote(uint32_t now)
 {
-  ControllerPacket p;
-  CanRemoteCmd r = {};
-  uint8_t valid, events;
-  uint32_t age;
+  CanRemoteCmd r;
   twai_message_t m = {};
 
   portENTER_CRITICAL(&rx_mux);
-  p = rx_pkt;
-  valid = rx_valid;
-  age = ((int32_t)(now - rx_ms) > 0) ? (now - rx_ms) : 0u;   /* pacchetto arrivato dopo now */
-  events = rx_events;
-  rx_events = 0u;
+  remote_rx_to_can(&rx, now, &r);
+  rx_send_now = 0u;
   portEXIT_CRITICAL(&rx_mux);
-
-  if ((valid != 0u) && (age < REMOTE_TIMEOUT_MS))
-  {
-    r.j1_x = axis_pct(p.j1_x);
-    r.j1_y = axis_pct(p.j1_y);
-    r.j2_x = axis_pct(p.j2_x);
-    r.j2_y = axis_pct(p.j2_y);
-    r.flag = (uint8_t)(CAN_REM_FLAG_LINK_OK |
-                       (((p.sw_state & 0x01u) != 0u) ? CAN_REM_FLAG_J1_SW : 0u) |
-                       (((p.sw_state & 0x02u) != 0u) ? CAN_REM_FLAG_J2_SW : 0u) |
-                       ((p.btn_state & 0x07u) << CAN_REM_FLAG_BTN_SHIFT));
-    r.btn_events = (uint8_t)(events & 0x07u);
-  }
-  /* senza link: assi, pulsanti e LINK_OK restano a 0 */
-  r.age_10ms = (valid == 0u) ? 255u : (uint8_t)((age / 10u > 255u) ? 255u : age / 10u);
 
   m.identifier = CAN_ID_REMOTE_CMD;
   m.data_length_code = CAN_COMM_DLC;
@@ -135,6 +105,9 @@ static void send_remote(uint32_t now)
   }
   else
   {
+    portENTER_CRITICAL(&rx_mux);
+    remote_rx_tx_failed(&rx, &r);   /* le pressioni non si perdono */
+    portEXIT_CRITICAL(&rx_mux);
     can_tx_fail++;
   }
 }
@@ -171,7 +144,7 @@ static void print_stats(const twai_status_info_t *s)
   Serial.printf("CAN tec=%lu rec=%lu bus_off=%lu tx_ok=%lu tx_fail=%lu | ESP-NOW rx=%lu scartati=%lu\n",
                 (unsigned long)s->tx_error_counter, (unsigned long)s->rx_error_counter, (unsigned long)bus_off,
                 (unsigned long)can_tx_ok, (unsigned long)can_tx_fail,
-                (unsigned long)espnow_rx, (unsigned long)espnow_bad);
+                (unsigned long)espnow_rx, (unsigned long)rx.bad);
   print_track("0x020", &hb_h7);
   print_track("0x021", &hb_g4);
   print_track("0x030", &motor_cmd);
@@ -240,6 +213,10 @@ void fsm_logic(void)
     case ST_RUN:
       can_receive();
 
+      if (rx_send_now != 0u)
+      {
+        send_remote(now);   /* comando del radiocomando (es. E-STOP): subito */
+      }
       if ((now - last_remote_ms) >= REMOTE_PERIOD_MS)
       {
         last_remote_ms += REMOTE_PERIOD_MS;
@@ -286,6 +263,7 @@ void fsm_logic(void)
 
 void fsm_logic_init(void)
 {
+  remote_rx_init(&rx);
   espnow_start();
   state = ST_INIT;
 }

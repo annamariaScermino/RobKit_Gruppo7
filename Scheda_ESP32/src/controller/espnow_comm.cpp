@@ -27,12 +27,12 @@ static void on_data_sent(const uint8_t *mac_addr, esp_now_send_status_t status)
 #endif
   if (status == ESP_NOW_SEND_SUCCESS)
   {
-    stat_tx_ok++;
+    stat_tx_ok = stat_tx_ok + 1u;
     stat_last_ack = true;
   }
   else
   {
-    stat_tx_fail++;
+    stat_tx_fail = stat_tx_fail + 1u;
     stat_last_ack = false;
   }
 }
@@ -91,7 +91,23 @@ bool espnow_comm_send(const ControllerPacket *pkt)
   esp_err_t res = esp_now_send(target_mac, (const uint8_t *)pkt, sizeof(ControllerPacket));
   if (res != ESP_OK)
   {
-    stat_queue_err++;
+    stat_queue_err = stat_queue_err + 1u;
+    return false;
+  }
+  return true;
+}
+
+bool espnow_comm_send_cmd(const SupervisorCmdPacket *cmd)
+{
+  if (cmd == nullptr)
+  {
+    return false;
+  }
+
+  esp_err_t res = esp_now_send(target_mac, (const uint8_t *)cmd, sizeof(SupervisorCmdPacket));
+  if (res != ESP_OK)
+  {
+    stat_queue_err = stat_queue_err + 1u;
     return false;
   }
   return true;

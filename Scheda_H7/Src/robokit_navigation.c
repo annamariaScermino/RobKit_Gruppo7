@@ -221,14 +221,18 @@ void Robokit_Nav_Step(uint32_t now_ms)
     w_cmd_rad_s = cmd_test_w;
   }
 #if NAV_USE_REMOTE_CMD
-  else if ((remote_rx_ok > 0u) && ((remote_last.flag & CAN_REM_FLAG_LINK_OK) != 0u))
+  else if ((remote_rx_ok > 0u) && ((remote_last.flag & CAN_REM_FLAG_LINK_OK) != 0u) &&
+           ((remote_last.mode & (CAN_REM_MODE_ESTOP | CAN_REM_MODE_AUTOPILOT)) == 0u))
   {
+    /* Radiocomando (src/controller dell'ESP32), joystick montati ruotati:
+     * J2 asse X = velocità (> 0 avanti), J1 asse Y = sterzo (> 0 sinistra).
+     * In E-STOP o AUTOPILOT il joystick non guida (ci pensa il supervisore). */
     float v_max = Kinematics_MaxLinearVelMps(&s_kin_cfg);
     float w_max = Kinematics_MaxAngularVelRadS(&s_kin_cfg);
     enable      = 1u;
-    v_cmd_mps   = joystick_to_norm(remote_last.j1_y) * v_max;
-    /* j1_x > 0 = destra -> w < 0 (orario), coerente con convenzione CCW positiva */
-    w_cmd_rad_s = -joystick_to_norm(remote_last.j1_x) * w_max;
+    v_cmd_mps   = joystick_to_norm(remote_last.j2_x) * v_max;
+    /* j1_y > 0 = sinistra -> w > 0 (antiorario), convenzione CCW positiva */
+    w_cmd_rad_s = joystick_to_norm(remote_last.j1_y) * w_max;
   }
 #endif
   else
