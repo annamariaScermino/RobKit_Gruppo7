@@ -12,6 +12,7 @@
 #include "fsm_logic.h"
 #include "main.h"
 #include "mcp2515.h"
+#include "robokit_navigation.h"
 
 #define ST_INIT   0x00u
 #define ST_RUN    0x01u
@@ -144,6 +145,9 @@ static void send_frames(void)
     (void)mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
     return;
   }
+#else
+  Robokit_Nav_GetMotorCmd(&cmd);
+  cmd.master_id = MASTER_ID_H7;
 #endif
 
   k++;
