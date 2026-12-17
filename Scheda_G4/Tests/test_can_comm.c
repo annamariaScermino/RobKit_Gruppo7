@@ -75,7 +75,7 @@ static void test_pack_remote(void)
   uint8_t out[8];
   CanRemoteCmd c = {-100, 100, 0, -1,
                     (uint8_t)(CAN_REM_FLAG_LINK_OK | CAN_REM_FLAG_J2_SW | (0x05u << CAN_REM_FLAG_BTN_SHIFT)),
-                    0x02u, 3u};
+                    0x02u, 3u, 0u};
   CanRemoteCmd r;
   const uint8_t expected[8] = {0x9C, 0x64, 0x00, 0xFF, 0x2D, 0x02, 77, 3};
   can_comm_pack_remote(out, &c, 77u);
@@ -89,6 +89,31 @@ static void test_pack_remote(void)
   CHECK((r.flag & 0x80u) == 0u);   /* bit7 libero per la parità */
   CHECK(r.btn_events == 0x02u);
   CHECK(r.age_10ms == 3u);
+  CHECK(r.mode == 0u);
+}
+
+/* B5: bit0..2 pressioni, bit3..6 stato del radiocomando (modo), bit7 libero */
+static void test_pack_remote_mode(void)
+{
+  uint8_t out[8];
+  CanRemoteCmd c = {0, 0, 0, 0, CAN_REM_FLAG_LINK_OK, 0x04u, 0u,
+                    (uint8_t)(CAN_REM_MODE_ESTOP | CAN_REM_MODE_AUTOPILOT)};
+  CanRemoteCmd r;
+  can_comm_pack_remote(out, &c, 0u);
+  CHECK(out[5] == (uint8_t)(0x04u | (0x02u << 3) | (0x08u << 3)));
+  CHECK((out[5] & 0x80u) == 0u);
+  can_comm_unpack_remote(out, &r);
+  CHECK(r.btn_events == 0x04u);
+  CHECK(r.mode == (uint8_t)(CAN_REM_MODE_ESTOP | CAN_REM_MODE_AUTOPILOT));
+
+  /* valori fuori campo non sconfinano negli altri bit */
+  c.btn_events = 0xFFu;
+  c.mode = 0xFFu;
+  can_comm_pack_remote(out, &c, 0u);
+  CHECK(out[5] == 0x7Fu);
+  can_comm_unpack_remote(out, &r);
+  CHECK(r.btn_events == 0x07u);
+  CHECK(r.mode == 0x0Fu);
 }
 
 static void test_pack_motor_status(void)
@@ -250,6 +275,7 @@ int main(void)
   test_pack_motor_cmd();
   test_motor_cmd_limits();
   test_pack_remote();
+  test_pack_remote_mode();
   test_pack_motor_status();
   test_crc8_check_value();
   test_pack_stop();

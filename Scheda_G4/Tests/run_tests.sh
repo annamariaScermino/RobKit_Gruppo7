@@ -33,4 +33,9 @@ $CC $FLAGS -IScheda_G4/Tests/stub_sabertooth -IScheda_G40/Core/Inc Scheda_G4/Tes
     Scheda_G40/Core/Src/sabertooth.c -o "$OUT/test_sabertooth"
 "$OUT/test_sabertooth"
 
+echo "== test_esp32_remote_rx (ESP32 rover: ESP-NOW -> 0x040) =="
+$CC $FLAGS -IScheda_ESP32/lib/comm -IScheda_ESP32/src Scheda_G4/Tests/test_esp32_remote_rx.c \
+    Scheda_ESP32/src/remote_rx.c Scheda_ESP32/lib/comm/can_comm.c -o "$OUT/test_esp32_remote_rx"
+"$OUT/test_esp32_remote_rx"
+
 echo "TUTTI I TEST PASSATI"

@@ -17,7 +17,15 @@ nella catena di comunicazione.
 
 Il radiocomando è una seconda ESP32-S3 (joystick e pulsanti, codice in
 `Scheda_ESP32/src/controller`, env `controller_espnow`) che manda un pacchetto
-ESP-NOW ogni 20 ms all'ESP32 del rover (env `rymcu-esp32-s3-devkitc-1`).
+ESP-NOW ogni 20 ms all'ESP32 del rover (env `rymcu-esp32-s3-devkitc-1`), più un
+pacchetto comando quando si preme un pulsante. Joystick montati ruotati di 180°:
+J2 asse X = velocità, J1 = sterzo. P1 = MANUALE/AUTOPILOT, P2 = retromarcia
+diretta o con rotazione di 180°, P3 = E-STOP, P1+P2 tenuti 1 s = riarmo
+(dettagli in `Scheda_ESP32/REPORT_JOYSTICK.md`). L'ESP32 del rover mette tutto
+nello 0x040 (`Scheda_ESP32/src/remote_rx.c`); un comando fa partire subito uno
+0x040 in più. L'ESP32 non manda lo 0x010: E-STOP, riarmo, AUTOPILOT e
+rotazione di 180° li devono gestire i supervisori (H7, G4), non ancora fatto;
+per ora l'H7 smette solo di guidare col joystick in E-STOP e AUTOPILOT.
 
 ### ID CAN
 
@@ -33,7 +41,7 @@ per la parità.
 | 0x020 | heartbeat H7 | H7 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
 | 0x021 | heartbeat G4 | G4 -> tutti | 20 ms | v_ref L | v_ref H | w_ref L | w_ref H | flag | k | seq | mode |
 | 0x030 | comando motori | H7 -> G40 | 20 ms | v_sx L | v_sx H | v_dx L | v_dx H | flag | id master | seq | CRC |
-| 0x040 | radiocomando | ESP32 -> H7, G4 | 20 ms | j1_x | j1_y | j2_x | j2_y | flag | eventi pulsanti | seq | età ESP-NOW |
+| 0x040 | radiocomando | ESP32 -> H7, G4 | 20 ms e a ogni comando | j1_x | j1_y | j2_x | j2_y | flag | eventi pulsanti + modo | seq | età ESP-NOW |
 | 0x050 | stato motori | G40 -> H7, G4 | dopo ogni 0x030, almeno ogni 20 ms | vel_sx L | vel_sx H | vel_dx L | vel_dx H | flag | eco seq 0x030 | seq | CRC |
 
 - **0x010**: (*) previsto dal progetto; per ora lo manda solo l'H7 nella prova
@@ -44,8 +52,10 @@ per la parità.
 - **0x040**: assi in percento (int8, -100..+100). Flag bit0 = LINK_OK
   (pacchetto ESP-NOW arrivato da meno di 100 ms), bit1 = J1_SW, bit2 = J2_SW,
   bit3..5 = BTN1..BTN3 premuti. B5 bit0..2 = pressioni di BTN1..BTN3 dall'ultimo
-  frame. B7 = età dell'ultimo pacchetto ESP-NOW in unità di 10 ms (255 = mai o
-  troppo vecchio). Senza link l'ESP32 manda assi e pulsanti a 0 e LINK_OK a 0.
+  frame; B5 bit3..6 = modo del radiocomando: bit3 retromarcia con rotazione di
+  180°, bit4 E-STOP (lo 0x010 lo deve mandare il supervisore), bit5 rotazione
+  di 180° in corso, bit6 AUTOPILOT; bit7 libero. In E-STOP gli assi sono a 0. B7 = età dell'ultimo pacchetto ESP-NOW in unità di 10 ms (255 = mai o
+  troppo vecchio). Senza link l'ESP32 manda assi, pulsanti e modo a 0 e LINK_OK a 0.
 - **0x050**: velocità misurate in impulsi/s (int16). Flag bit0 = ENABLE
   (riferimenti dal CAN applicati), bit1 = STOP attivo, bit2 = TIMEOUT (nessun
   0x030 da 200 ms). B5 = seq dell'ultimo 0x030 ricevuto: l'H7 lo usa per

@@ -31,6 +31,12 @@ bool espnow_comm_init(const uint8_t *peer_mac);
 bool espnow_comm_send(const ControllerPacket *pkt);
 
 /**
+ * Invia immediatamente un comando ad evento (SupervisorCmdPacket) verso i
+ * 2 supervisori tramite il peer ESP-NOW registrato.
+ */
+bool espnow_comm_send_cmd(const SupervisorCmdPacket *cmd);
+
+/**
  * Restituisce una copia delle statistiche correnti di trasmissione.
  */
 EspNowStats espnow_comm_get_stats(void);
