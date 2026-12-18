@@ -17,7 +17,7 @@
  * DIP switch del Sabertooth: 1 e 2 OFF (Packetized Serial), 3 secondo la
  * batteria (OFF = taglio litio attivo), 4, 5 e 6 ON (indirizzo 128).
  *
- * M1 (M1A/M1B) = motore destro, M2 (M2A/M2B) = motore sinistro.
+ * M1 (M1A/M1B) = motore sinistro, M2 (M2A/M2B) = motore destro.
  * I contatori si guardano col debugger (Live Watch) su g_sabertooth_stats.
  */
 #ifndef SABERTOOTH_H

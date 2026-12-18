@@ -152,8 +152,8 @@ int main(void)
       uint16_t cnt_sx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim3);
       uint16_t cnt_dx = (uint16_t)__HAL_TIM_GET_COUNTER(&htim4);
 
-      int16_t delta_sx = -(int16_t)(cnt_sx - prev_cnt_sx);
-      int16_t delta_dx = -(int16_t)(cnt_dx - prev_cnt_dx);
+      int16_t delta_sx = (int16_t)(cnt_sx - prev_cnt_sx);
+      int16_t delta_dx = (int16_t)(cnt_dx - prev_cnt_dx);
 
       prev_cnt_sx = cnt_sx;
       prev_cnt_dx = cnt_dx;
