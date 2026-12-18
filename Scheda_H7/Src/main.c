@@ -32,7 +32,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include "fsm_logic.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -129,7 +129,14 @@ int main(void)
   MX_I2C5_Init();
   MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
-
+#if H7_CAN_STANDALONE_TEST
+  fsm_logic_init();
+  while (1)
+  {
+    fsm_logic();
+    HAL_Delay(1);
+  }
+#endif
   /* USER CODE END 2 */
 
   /* Init scheduler */

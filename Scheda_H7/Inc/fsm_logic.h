@@ -15,6 +15,11 @@
 #include <stdint.h>
 #include "can_comm.h"
 
+/* 1 = test CAN bare-metal in main() senza avviare FreeRTOS; 0 = architettura completa FreeRTOS */
+#ifndef H7_CAN_STANDALONE_TEST
+#define H7_CAN_STANDALONE_TEST  1
+#endif
+
 typedef struct
 {
   CanSeqTrack hb_g4;        /**< 0x021 */
@@ -41,6 +46,34 @@ typedef struct
 } H7CommStats;
 
 extern volatile H7CommStats g_h7_stats;
+
+/** Vista piatta per STM32CubeIDE Live Expressions (senza seriale). */
+typedef struct
+{
+  uint32_t alive_ticks;      /**< incrementa a ogni passo (~1000/s): conferma loop attivo */
+  uint8_t  fsm_state;        /**< 0=INIT, 1=RUN, 2=ERROR */
+  uint8_t  tec;              /**< TX Error Counter MCP2515 (0=ok, 128=nessun ACK) */
+  uint8_t  rec;              /**< RX Error Counter MCP2515 */
+  uint32_t init_fail;        /**< errori mcp2515_init (SPI/MCP2515) */
+  uint32_t spi_err;          /**< errori SPI5 */
+  uint32_t bus_off;          /**< eventi bus-off */
+  uint32_t tx_ok;            /**< frame TX inviati (0x020 + 0x030, ~100/s) */
+  uint32_t tx_busy;          /**< buffer TX occupato */
+  uint32_t rx_g4_ok;         /**< 0x021 da G4 */
+  uint32_t rx_g4_lost;       /**< 0x021 persi */
+  uint32_t rx_esp_ok;        /**< 0x040 da ESP32 */
+  uint32_t rx_esp_lost;      /**< 0x040 persi */
+  uint32_t rx_g40_ok;        /**< 0x050 da G40 */
+  uint32_t rx_g40_lost;      /**< 0x050 persi */
+  uint32_t crc_err;          /**< 0x050 con CRC errato */
+  uint32_t rx_overflow;      /**< overflow RX MCP2515 */
+  uint32_t rtt_count;        /**< round-trip H7->G40->H7 misurati */
+  uint32_t rtt_max_us;       /**< RTT massimo [us] */
+  uint8_t  g40_flag;         /**< flag stato G40 (bit0=EN, bit1=STOP, bit2=TIMEOUT) */
+  uint8_t  esp_link_ok;      /**< 1 se link ESP-NOW attivo */
+} H7CanLiveWatch;
+
+extern volatile H7CanLiveWatch g_h7_can_live;
 
 void fsm_logic_init(void);
 

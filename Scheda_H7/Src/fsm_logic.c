@@ -14,9 +14,10 @@
 #include "mcp2515.h"
 #include "robokit_navigation.h"
 #include "robokit_sensors_test.h"
+#include "robokit_tof_test.h"
 #include "imu_tilt.h"
 
-#ifdef STM32H725xx
+#if defined(STM32H725xx) && (H7_CAN_STANDALONE_TEST == 0)
 #include "FreeRTOS.h"
 #include "task.h"
 #define FSM_ENTER_CRIT()  taskENTER_CRITICAL()
@@ -63,6 +64,7 @@
 #endif
 
 volatile H7CommStats g_h7_stats;
+volatile H7CanLiveWatch g_h7_can_live;
 
 static uint8_t  state;
 static uint32_t last_tx_ms;
@@ -74,8 +76,12 @@ static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
 static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
+#if (CAN_HW_TEST == 3) || ((CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0))
 static uint8_t  stop_seq;
+#endif
+#if (CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0)
 static ImuTilt_Debounce_t s_tilt_flt;
+#endif
 
 /* Variabile globale per il monitoraggio in Live Expressions (STM32CubeIDE) */
 volatile ImuTilt_t g_imu_tilt_dbg;
@@ -161,11 +167,15 @@ static void send_frames(void)
     (void)mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
     return;
   }
-#else
+#elif (H7_CAN_STANDALONE_TEST == 0)
   Robokit_Nav_GetMotorCmd(&cmd);
   cmd.master_id = MASTER_ID_H7;
 
-  /* Snapshot atomico da g_h7_sensors (nessuna lettura diretta su I2C1, assi gia' nel frame corpo) */
+  /*
+   * [LOGICA MIRRORED IN H7_System.slx — vedi NOTE_ALLINEAMENTO_COSA_CAMBIARE.md]
+   * Snapshot atomico da g_h7_sensors (IMU tilt) e g_h7_tof (cliff/front_stop):
+   * temporaneamente gestita sia qui in C sia in Accel_handler_FSM / TOF_handler_FSM / H7_B2B.
+   */
   {
     Robokit_ImuBody_t imu_body;
     uint8_t imu_ready;
@@ -203,6 +213,37 @@ static void send_frames(void)
         cmd.v_sx = 0;
         cmd.v_dx = 0;
         cmd.flag |= CAN_CMD_FLAG_ENABLE;
+      }
+    }
+  }
+
+  /* Snapshot atomico ToF (attivo solo se il sensore VL53L8CX e' inizializzato) */
+  {
+    uint8_t tof_init_done;
+    uint8_t tof_cliff;
+    uint8_t tof_front_stop;
+
+    FSM_ENTER_CRIT();
+    tof_init_done  = g_h7_tof.init_done;
+    tof_cliff      = g_h7_tof.tof_cliff_front_flag;
+    tof_front_stop = g_h7_tof.front_stop_flag;
+    FSM_EXIT_CRIT();
+
+    if (tof_init_done != 0u)
+    {
+      if (tof_cliff != 0u)
+      {
+        uint8_t stop_data[CAN_COMM_DLC] = {0};
+        can_comm_pack_stop(stop_data, 0x03u, MASTER_ID_H7, stop_seq++);
+        (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, stop_data);
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
+        cmd.flag &= (uint8_t)(~CAN_CMD_FLAG_ENABLE);
+      }
+      else if ((tof_front_stop != 0u) && (((int32_t)cmd.v_sx + (int32_t)cmd.v_dx) > 0))
+      {
+        cmd.v_sx = 0;
+        cmd.v_dx = 0;
       }
     }
   }
@@ -267,7 +308,7 @@ static uint8_t receive_frames(void)
   uint8_t n;
   int r;
 
-  for (n = 0u; (n < MAX_RX_PER_STEP) && (mcp2515_int_active() != 0u); n++)
+  for (n = 0u; n < MAX_RX_PER_STEP; n++)
   {
     r = mcp2515_receive(&id, &dlc, data);
     if (r < 0)
@@ -337,10 +378,37 @@ static uint8_t check_errors(void)
   return 1u;
 }
 
+static void update_live_watch(void)
+{
+  g_h7_can_live.alive_ticks++;
+  g_h7_can_live.fsm_state   = state;
+  g_h7_can_live.tec         = g_h7_stats.tec;
+  g_h7_can_live.rec         = g_h7_stats.rec;
+  g_h7_can_live.init_fail   = g_h7_stats.init_fail;
+  g_h7_can_live.spi_err     = g_h7_stats.spi_err;
+  g_h7_can_live.bus_off     = g_h7_stats.bus_off;
+  g_h7_can_live.tx_ok       = g_h7_stats.tx_ok;
+  g_h7_can_live.tx_busy     = g_h7_stats.tx_busy;
+  g_h7_can_live.rx_g4_ok    = g_h7_stats.hb_g4.rx_ok;
+  g_h7_can_live.rx_g4_lost  = g_h7_stats.hb_g4.rx_lost;
+  g_h7_can_live.rx_esp_ok   = g_h7_stats.remote.rx_ok;
+  g_h7_can_live.rx_esp_lost = g_h7_stats.remote.rx_lost;
+  g_h7_can_live.rx_g40_ok   = g_h7_stats.motor_st.rx_ok;
+  g_h7_can_live.rx_g40_lost = g_h7_stats.motor_st.rx_lost;
+  g_h7_can_live.crc_err     = g_h7_stats.crc_err;
+  g_h7_can_live.rx_overflow = g_h7_stats.rx_overflow;
+  g_h7_can_live.rtt_count   = g_h7_stats.rtt_count;
+  g_h7_can_live.rtt_max_us  = g_h7_stats.rtt_max_us;
+  g_h7_can_live.g40_flag    = g_h7_stats.motor_last.flag;
+  g_h7_can_live.esp_link_ok = ((g_h7_stats.remote_last.flag & CAN_REM_FLAG_LINK_OK) != 0u) ? 1u : 0u;
+}
+
 void fsm_logic_init(void)
 {
   cycle_counter_start();
+#if (CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0)
   ImuTilt_DebounceInit(&s_tilt_flt);
+#endif
   state = ST_INIT;
 }
 
@@ -390,4 +458,6 @@ void fsm_logic(void)
       }
       break;
   }
+
+  update_live_watch();
 }
