@@ -55,7 +55,7 @@
 
 /* Inversione assi: entrambi i joystick sono ruotati fisicamente di 180 gradi */
 #define JOY_J1_X_INVERT      1
-#define JOY_J1_Y_INVERT      1
+#define JOY_J1_Y_INVERT      0
 #define JOY_J2_X_INVERT      1
 #define JOY_J2_Y_INVERT      1
 

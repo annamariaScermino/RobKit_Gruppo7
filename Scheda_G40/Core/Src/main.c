@@ -25,7 +25,8 @@
 #define DECEL_MAX_IMP_S2 3765.0f    /* Decelerazione max frenata smooth [impulsi/s^2] (~0.4 s da MAX_VEL_IMP_S a 0, equiv. 0.5 m/s^2) */
 #define STOP_REF_DEADBAND 1.0f      /* Soglia riferimento nullo per reset PI [impulsi/s] */
 #define STOP_VEL_DEADBAND 30.0f     /* Soglia velocità EMA ferma (> 1 imp/10ms * alpha) [impulsi/s] */
-#define USE_CAN_REF     0           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
+#define USE_CAN_REF     1           /* 1: riferimenti da CAN (0x030), 0: sequenza a gradini di test */
+#define MAX_PWM_PCT     63.0f       /* Limite duty cycle Sabertooth [%] (~7 V medi su batteria 11.1 V) */
 
 /* Parametri PI Motore Sinistro (TIM3) */
 #define KP_SX           0.1261f     /* % / (imp/s) */
@@ -210,7 +211,9 @@ int main(void)
         err_dx = e_dx;
       }
 
-      /* 4. Invio comandi al driver 2x12 tramite LPUART1 (Packetized Serial 38400 baud) */
+      /* 4. Limite di sicurezza tensione motori e invio al driver 2x12 tramite LPUART1 */
+      pwm_sx = ClampFloat(pwm_sx, -MAX_PWM_PCT, MAX_PWM_PCT);
+      pwm_dx = ClampFloat(pwm_dx, -MAX_PWM_PCT, MAX_PWM_PCT);
       Sabertooth_Drive(pwm_sx, pwm_dx);
     }
   }
@@ -307,17 +310,17 @@ static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, 
   /* Anti-windup per clamping con scarico dell'integrale:
    * in saturazione congela l'integrale solo se l'errore spinge ulteriormente
    * in saturazione; consente lo scarico quando l'errore ha segno opposto. */
-  if (u > 100.0f)
+  if (u > MAX_PWM_PCT)
   {
-    u = 100.0f;
+    u = MAX_PWM_PCT;
     if (err < 0.0f)
     {
       *integral = i_next;
     }
   }
-  else if (u < -100.0f)
+  else if (u < -MAX_PWM_PCT)
   {
-    u = -100.0f;
+    u = -MAX_PWM_PCT;
     if (err > 0.0f)
     {
       *integral = i_next;

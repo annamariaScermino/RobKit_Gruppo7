@@ -26,6 +26,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "tim.h"
 #include "fsm_logic.h"
 #include "robokit_navigation.h"
 #include "robokit_sensors_test.h"
@@ -125,7 +126,7 @@ const osSemaphoreAttr_t Camera_data_ready_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
-
+static void buzzer_startup_jingle(void);
 /* USER CODE END FunctionPrototypes */
 
 void OS_Task_Default_Start(void *argument);
@@ -286,6 +287,7 @@ void OS_Task_Default_Start(void *argument)
 void OS_Task_Start_UI(void *argument)
 {
   /* USER CODE BEGIN OS_Task_Start_UI */
+  buzzer_startup_jingle();
   /* Infinite loop */
   for(;;)
   {
@@ -375,6 +377,28 @@ void OS_Task_Camera_Start(void *argument)
 
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */
+static void buzzer_play_tone(uint32_t freq_hz, uint32_t duration_ms)
+{
+  if (freq_hz > 0u)
+  {
+    uint32_t period = (1000000u / freq_hz) - 1u;
+    __HAL_TIM_SET_AUTORELOAD(&htim24, period);
+    __HAL_TIM_SET_COMPARE(&htim24, TIM_CHANNEL_2, (period + 1u) / 2u);
+    __HAL_TIM_SET_COUNTER(&htim24, 0u);
+    (void)HAL_TIM_PWM_Start(&htim24, TIM_CHANNEL_2);
+  }
+  osDelay(duration_ms);
+  __HAL_TIM_SET_COMPARE(&htim24, TIM_CHANNEL_2, 0u);
+  (void)HAL_TIM_PWM_Stop(&htim24, TIM_CHANNEL_2);
+}
 
+static void buzzer_startup_jingle(void)
+{
+  buzzer_play_tone(2000u, 90u);
+  osDelay(25u);
+  buzzer_play_tone(2600u, 90u);
+  osDelay(25u);
+  buzzer_play_tone(3900u, 150u);
+}
 /* USER CODE END Application */
 
