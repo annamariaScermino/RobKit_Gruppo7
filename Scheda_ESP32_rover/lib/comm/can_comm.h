@@ -39,6 +39,7 @@ extern "C" {
 /* Flag in B4 di 0x030 */
 #define CAN_CMD_FLAG_ENABLE      0x01u  /**< 0: riferimenti ignorati, motori fermi */
 #define CAN_CMD_FLAG_REARM       0x02u  /**< cancella lo stop; vale solo con ENABLE a 0 */
+#define CAN_CMD_FLAG_DEGRADED    0x04u  /**< B4 bit 2: profilo PID degradato (allineato a H7/G4_B3 .slx) */
 
 /* Flag in B4 di 0x040 */
 #define CAN_REM_FLAG_LINK_OK     0x01u  /**< ESP-NOW vivo (pacchetto recente) */
@@ -57,6 +58,7 @@ extern "C" {
 #define CAN_MST_FLAG_ENABLE      0x01u  /**< riferimenti dal CAN applicati */
 #define CAN_MST_FLAG_STOP        0x02u  /**< stop 0x010 attivo */
 #define CAN_MST_FLAG_TIMEOUT     0x04u  /**< nessun 0x030 da troppo tempo */
+#define CAN_MST_FLAG_MOTOR_FAULT 0x08u  /**< B4 bit 3: fault locale motore/encoder G40 (allineato a H7/G4_B1 .slx) */
 
 /** Contatori di ricezione di un mittente. */
 typedef struct
