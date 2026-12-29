@@ -95,7 +95,7 @@ tutti e due i motori.
 La G40 comanda il Sabertooth su LPUART1 (PC1 TX -> S1, 38400 8N1) in
 Packetized Serial (`Scheda_G40/Core/Src/sabertooth.c`). Ogni pacchetto è
 indirizzo, comando, dato e checksum = (indirizzo + comando + dato) & 0x7F.
-M1 = motore destro (comandi 0/1), M2 = sinistro (comandi 4/5), dato 0..127.
+M1 = motore sinistro (comandi 0/1), M2 = destro (comandi 4/5), dato 0..127.
 
 DIP switch: 1 e 2 OFF (Packetized Serial), 3 secondo la batteria
 (OFF = taglio litio attivo), 4, 5 e 6 ON (indirizzo 128).

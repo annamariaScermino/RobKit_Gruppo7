@@ -72,13 +72,13 @@ int main(void)
   CHECK(packet_is(&tx[9], 14u, 2u));
   CHECK(g_sabertooth_stats.ready == 1u);
 
-  /* marcia: M1 = destro, M2 = sinistro */
+  /* marcia: M1 = sinistro, M2 = destro */
   tx_len = 0u;
   tick += 10u;
   Sabertooth_Drive(-20.0f, 40.0f);
   CHECK(tx_len == 8u);
-  CHECK(packet_is(&tx[0], 0u, 51u));   /* dx +40 % */
-  CHECK(packet_is(&tx[4], 5u, 25u));   /* sx -20 % */
+  CHECK(packet_is(&tx[0], 1u, 25u));   /* sx -20 % */
+  CHECK(packet_is(&tx[4], 4u, 51u));   /* dx +40 % */
 
   /* dopo 1 s rimanda 0xAA e timeout (Sabertooth riavviato da solo) */
   tx_len = 0u;

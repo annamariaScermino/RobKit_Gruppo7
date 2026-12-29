@@ -32,7 +32,10 @@
 
 <<<<<<< Updated upstream
 /* Contatori del test di comunicazione */
-static CanSeqTrack hb_h7, hb_g4, motor_cmd, motor_st;
+static CanSeqTrack stop_frame, hb_h7, hb_g4, motor_cmd, motor_st;
+static CanRemoteCmd   last_remote_tx;
+static CanMotorCmd    last_motor_cmd;
+static CanMotorStatus last_motor_st;
 static uint32_t can_tx_ok, can_tx_fail, bus_off;
 
 static uint8_t  remote_seq;
@@ -135,6 +138,7 @@ static void send_remote(uint32_t now)
   remote_rx_to_can(&rx, now, &r);
   rx_send_now = 0u;
   portEXIT_CRITICAL(&rx_mux);
+  last_remote_tx = r;
 
   m.identifier = CAN_ID_REMOTE_CMD;
   m.data_length_code = CAN_COMM_DLC;
@@ -165,6 +169,7 @@ static void can_receive(void)
     }
     switch (m.identifier)
     {
+<<<<<<< HEAD
 <<<<<<< Updated upstream
       case CAN_ID_HB_H7:        can_seq_update(&hb_h7, can_comm_seq(m.data)); break;
       case CAN_ID_HB_G4:        can_seq_update(&hb_g4, can_comm_seq(m.data)); break;
@@ -201,20 +206,41 @@ static void can_receive(void)
       case CAN_ID_HB_G4:
         can_seq_update(&hb_g4, can_comm_seq(m.data));
         break;
+=======
+      case CAN_ID_STOP:
+        can_seq_update(&stop_frame, can_comm_seq(m.data));
+        break;
+      case CAN_ID_HB_H7:
+        can_seq_update(&hb_h7, can_comm_seq(m.data));
+        break;
+      case CAN_ID_HB_G4:
+        can_seq_update(&hb_g4, can_comm_seq(m.data));
+        break;
+      case CAN_ID_MOTOR_CMD:
+        can_seq_update(&motor_cmd, can_comm_seq(m.data));
+        can_comm_unpack_motor_cmd(m.data, &last_motor_cmd);
+        break;
+>>>>>>> origin/main
       case CAN_ID_MOTOR_STATUS:
         can_seq_update(&motor_st, can_comm_seq(m.data));
         can_comm_unpack_motor_status(m.data, &last_motor_st);
         break;
+<<<<<<< HEAD
 #endif
       default:
         break;
 >>>>>>> Stashed changes
+=======
+      default:
+        break;
+>>>>>>> origin/main
     }
   }
 }
 
-static void print_track(const char *name, const CanSeqTrack *t)
+static const char *twai_state_str(twai_state_t st)
 {
+<<<<<<< HEAD
 <<<<<<< Updated upstream
   Serial.printf("  %-6s ok=%lu persi=%lu doppi=%lu\n", name,
                 (unsigned long)t->rx_ok, (unsigned long)t->rx_lost, (unsigned long)t->rx_dup);
@@ -250,6 +276,18 @@ static void print_pair_stats(const twai_status_info_t *s)
 
 #else
 
+=======
+  switch (st)
+  {
+    case TWAI_STATE_RUNNING:    return "ATTIVO";
+    case TWAI_STATE_BUS_OFF:    return "BUS_OFF";
+    case TWAI_STATE_RECOVERING: return "RIPRISTINO";
+    case TWAI_STATE_STOPPED:
+    default:                    return "FERMO";
+  }
+}
+
+>>>>>>> origin/main
 static void format_remote_mode(uint8_t mode, char *buf, size_t buf_len)
 {
   if ((mode & CAN_REM_MODE_ESTOP) != 0u)
@@ -283,11 +321,15 @@ static void print_track(const char *label, const CanSeqTrack *t, const char *ext
                 (unsigned long)t->rx_lost,
                 (unsigned long)t->rx_dup,
                 (extra != nullptr) ? extra : "");
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> origin/main
 }
 
 static void print_stats(const twai_status_info_t *s)
 {
+<<<<<<< HEAD
 <<<<<<< Updated upstream
   Serial.printf("CAN tec=%lu rec=%lu bus_off=%lu tx_ok=%lu tx_fail=%lu | ESP-NOW rx=%lu scartati=%lu\n",
                 (unsigned long)s->tx_error_counter, (unsigned long)s->rx_error_counter, (unsigned long)bus_off,
@@ -298,6 +340,8 @@ static void print_stats(const twai_status_info_t *s)
   print_track("0x030", &motor_cmd);
   print_track("0x050", &motor_st);
 =======
+=======
+>>>>>>> origin/main
   char mode_str[24];
   char cmd_extra[64] = "";
   char st_extra[80]  = "";
@@ -330,13 +374,20 @@ static void print_stats(const twai_status_info_t *s)
                 (int)last_remote_tx.j2_x,
                 (int)last_remote_tx.j1_y,
                 link_ok ? mode_str : "-");
+<<<<<<< HEAD
   Serial.printf("[CAN Bus] stato=%s | TX 0x040 (ESP32->H7,G4): ok=%lu falliti=%lu | errori TEC=%lu REC=%lu crc_err=%lu bus_off=%lu\n",
+=======
+  Serial.printf("[CAN Bus] stato=%s | TX 0x040 (ESP32->H7,G4): ok=%lu falliti=%lu | errori TEC=%lu REC=%lu bus_off=%lu\n",
+>>>>>>> origin/main
                 twai_state_str(s->state),
                 (unsigned long)can_tx_ok,
                 (unsigned long)can_tx_fail,
                 (unsigned long)s->tx_error_counter,
                 (unsigned long)s->rx_error_counter,
+<<<<<<< HEAD
                 (unsigned long)can_crc_err,
+=======
+>>>>>>> origin/main
                 (unsigned long)bus_off);
   Serial.println("[CAN RX dalle altre schede]:");
   print_track("0x010 STOP emergenza (H7/G4->G40)", &stop_frame, "");
@@ -344,7 +395,10 @@ static void print_stats(const twai_status_info_t *s)
   print_track("0x021 Heartbeat G4   (G4->tutti)",  &hb_g4,      "");
   print_track("0x030 Comandi motori (H7->G40)",    &motor_cmd,  cmd_extra);
   print_track("0x050 Stato motori   (G40->H7,G4)", &motor_st,   st_extra);
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> origin/main
 }
 
 #endif

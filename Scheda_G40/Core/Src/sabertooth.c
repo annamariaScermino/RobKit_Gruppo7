@@ -139,9 +139,9 @@ void Sabertooth_Drive(float duty_sx, float duty_dx)
     SendSettings();
   }
 
-  Sabertooth_DutyToCommand(1u, duty_dx, &cmd, &data);   /* M1 = destro */
+  Sabertooth_DutyToCommand(1u, duty_sx, &cmd, &data);   /* M1 = sinistro */
   SendPacket(cmd, data);
-  Sabertooth_DutyToCommand(2u, duty_sx, &cmd, &data);   /* M2 = sinistro */
+  Sabertooth_DutyToCommand(2u, duty_dx, &cmd, &data);   /* M2 = destro */
   SendPacket(cmd, data);
 }
 
