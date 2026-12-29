@@ -21,6 +21,12 @@
 #define MCP2515_EFLG_RX0OVR  0x40u
 #define MCP2515_EFLG_TXBO    0x20u   /**< bus-off */
 
+/** Flag di stato letti dal registro TXBnCTRL. */
+#define MCP2515_TXB_ABTF     0x40u   /**< messaggio annullato */
+#define MCP2515_TXB_MLOA     0x20u   /**< arbitraggio perso */
+#define MCP2515_TXB_TXERR    0x10u   /**< errore di trasmissione sul bus */
+#define MCP2515_TXB_TXREQ    0x08u   /**< trasmissione pendente */
+
 /**
  * @brief Reset e configurazione: 500 kbit/s, accetta tutti i frame.
  * @param loopback 1 = modo loopback (prova della scheda da sola), 0 = normale
@@ -33,6 +39,16 @@ int mcp2515_init(uint8_t loopback);
  *         il frame precedente o la SPI fallisce.
  */
 int mcp2515_send(uint8_t txb, uint16_t id, const uint8_t data[8]);
+
+/**
+ * @brief Legge il registro di controllo TXBnCTRL (txb = 0, 1 o 2).
+ */
+int mcp2515_tx_status(uint8_t txb, uint8_t *ctrl);
+
+/**
+ * @brief Annulla eventuali trasmissioni pendenti sul buffer txb (azzera TXREQ).
+ */
+int mcp2515_tx_abort(uint8_t txb);
 
 /**
  * @brief Legge un frame ricevuto, se c'è.

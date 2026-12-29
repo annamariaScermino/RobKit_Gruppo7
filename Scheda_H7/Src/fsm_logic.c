@@ -12,12 +12,17 @@
 #include "fsm_logic.h"
 #include "main.h"
 #include "mcp2515.h"
+
+#if CAN_PAIR_TEST_MODE
+#include <stdio.h>
+#include <string.h>
+#include "usart.h"
+#else
 #include "robokit_navigation.h"
 #include "robokit_sensors_test.h"
 #include "robokit_tof_test.h"
 #include "imu_tilt.h"
-
-#if defined(STM32H725xx) && (H7_CAN_STANDALONE_TEST == 0)
+#if defined(STM32H725xx)
 #include "FreeRTOS.h"
 #include "task.h"
 #define FSM_ENTER_CRIT()  taskENTER_CRITICAL()
@@ -25,6 +30,7 @@
 #else
 #define FSM_ENTER_CRIT()  do { } while (0)
 #define FSM_EXIT_CRIT()   do { } while (0)
+#endif
 #endif
 
 #define ST_INIT   0x00u
@@ -37,25 +43,16 @@
 #define MASTER_ID_H7     0x01u
 #define TXB_HB           0u    /* buffer di trasmissione dell'heartbeat */
 #define TXB_CMD          1u    /* buffer di trasmissione del comando */
+#define TXB_STOP         2u    /* terzo buffer dell'MCP2515 */
 #define MAX_RX_PER_STEP  8u
 
-/*
- * Prove al banco (docs/test_can.md). CAN_HW_TEST:
- *   0 normale: 0x030 con v = 0 ed ENABLE spento
- *   1 motori:  ENABLE acceso, gradini di velocità (ruote sollevate!)
- *   2 CRC:     motori come 1, un 0x030 ogni CAN_TEST_BAD_EVERY con B7 sbagliato
- *   3 stop:    motori come 1, uno 0x010 ogni 5 s; ENABLE resta acceso per
- *              0,5 s (la G40 deve restare ferma), poi 100 ms di riarmo
- *   4 timeout: motori come 1, niente 0x030 per 1 s ogni 5 s
- */
-#ifndef CAN_HW_TEST
-#define CAN_HW_TEST          0
+#if CAN_PAIR_TEST_MODE
+#define PAIR_TX_PERIOD_MS     500u
+#define PAIR_PRINT_PERIOD_MS  1000u
+#define PAIR_TX_VERIFY_MS     20u
+#define PAIR_RX_ALIVE_MS      1500u
+#define PAIR_UART_TIMEOUT_MS  20u
 #endif
-#define CAN_TEST_V_IMP_S     300     /* velocità di prova [impulsi/s] */
-#define CAN_TEST_BAD_EVERY   50u     /* 1 frame corrotto ogni 50 (1 s) */
-#define CAN_TEST_CYCLE_MS    5000u
-#define CAN_TEST_EVENT_MS    1000u
-#define TXB_STOP             2u      /* terzo buffer dell'MCP2515 */
 
 #ifdef CAN_H7_LOOPBACK
 #define LOOPBACK 1u
@@ -69,27 +66,29 @@ volatile H7CanLiveWatch g_h7_can_live;
 static uint8_t  state;
 static uint32_t last_tx_ms;
 static uint32_t error_since_ms;
-static uint8_t  k;
-static uint8_t  hb_seq;
-static uint8_t  cmd_seq;
 static uint8_t  last_cmd_seq;      /* seq dell'ultimo 0x030 partito */
 static uint32_t cmd_sent_cycles;   /* istante di partenza, in cicli di clock */
 static uint8_t  bus_off_prev;
 static uint8_t  rtt_pending;       /* 1 finché non arriva l'eco dell'ultimo 0x030 */
-#if (CAN_HW_TEST == 3) || ((CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0))
-static uint8_t  stop_seq;
-#endif
-#if (CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0)
-static ImuTilt_Debounce_t s_tilt_flt;
-#endif
 
+#if CAN_PAIR_TEST_MODE
+static uint8_t  pair_seq;
+static uint32_t pair_last_print_ms;
+static uint32_t pair_tx_sent_ms;
+static uint8_t  pair_tx_verify_pending;
+static uint8_t  pair_tx_spi_ok;
+static uint8_t  pair_tx_bus_ok;
+static uint32_t pair_rx_g4_ms;
+static uint32_t pair_rx_g40_ms;
+static uint32_t pair_rx_esp_ms;
+#else
+static uint8_t  k;
+static uint8_t  hb_seq;
+static uint8_t  cmd_seq;
+static uint8_t  stop_seq;
+static ImuTilt_Debounce_t s_tilt_flt;
 /* Variabile globale per il monitoraggio in Live Expressions (STM32CubeIDE) */
 volatile ImuTilt_t g_imu_tilt_dbg;
-#if CAN_HW_TEST == 3
-static uint8_t  stop_done;
-#endif
-#if CAN_HW_TEST == 2
-static uint8_t  bad_cnt;
 #endif
 
 /* Contatore di cicli del core (DWT): serve a misurare tempi in microsecondi. */
@@ -107,67 +106,171 @@ static void go_error(void)
   state = ST_ERROR;
 }
 
-#if CAN_HW_TEST != 0
-/*
- * Riferimenti di prova: 3 s fermo, 3 s avanti, 3 s indietro, 3 s ruote
- * opposte. In 3 e 4 il ciclo è da 5 s: nel secondo finale c'è l'evento.
- * Ritorna 0 se in questo giro lo 0x030 non va mandato (prova 4).
- */
-static uint8_t test_cmd(CanMotorCmd *cmd, uint32_t now)
+/* Tempo tra la partenza del 0x030 e la risposta 0x050 con la stessa eco. */
+static void measure_rtt(uint8_t echo)
 {
-  uint32_t phase = (now / 3000u) % 4u;
-  uint32_t t = now % CAN_TEST_CYCLE_MS;
-  uint8_t data[CAN_COMM_DLC];
+  uint32_t us;
 
-  cmd->flag = CAN_CMD_FLAG_ENABLE;
-  cmd->v_sx = (phase == 1u) ? CAN_TEST_V_IMP_S : ((phase == 0u) ? 0 : -CAN_TEST_V_IMP_S);
-  cmd->v_dx = (phase == 3u) ? CAN_TEST_V_IMP_S : cmd->v_sx;
+  if (rtt_pending == 0u)
+  {
+    return;   /* 0x050 periodico con un'eco già misurata */
+  }
+  if (echo != last_cmd_seq)
+  {
+    g_h7_stats.rtt_mismatch++;
+    return;
+  }
+  rtt_pending = 0u;
+  us = (DWT->CYCCNT - cmd_sent_cycles) / (SystemCoreClock / 1000000u);
+  if ((g_h7_stats.rtt_count == 0u) || (us < g_h7_stats.rtt_min_us)) { g_h7_stats.rtt_min_us = us; }
+  if (us > g_h7_stats.rtt_max_us)                                   { g_h7_stats.rtt_max_us = us; }
+  g_h7_stats.rtt_sum_us += us;
+  g_h7_stats.rtt_count++;
+}
 
-#if CAN_HW_TEST == 3
-  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
-  {
-    if (stop_done == 0u)   /* uno stop solo per ciclo */
-    {
-      can_comm_pack_stop(data, 0x01u, MASTER_ID_H7, stop_seq++);   /* causa 1 = prova */
-      (void)mcp2515_send(TXB_STOP, CAN_ID_STOP, data);
-      stop_done = 1u;
-    }
-    /* primi 0,5 s: ENABLE acceso ma la G40 deve restare ferma (STOP) */
-    if ((t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 500u)) &&
-        (t <  (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS + 600u)))
-    {
-      cmd->flag = CAN_CMD_FLAG_REARM;   /* riarmo: REARM, ENABLE spento, 100 ms */
-    }
-  }
-  else
-  {
-    stop_done = 0u;
-  }
-#elif CAN_HW_TEST == 4
-  if (t >= (CAN_TEST_CYCLE_MS - CAN_TEST_EVENT_MS))
+/* Ritorna 0 se c'è stato un errore SPI. */
+static uint8_t check_errors(void)
+{
+  uint8_t tec, rec, eflg, now_bus_off;
+
+  if (mcp2515_errors(&tec, &rec, &eflg) != MCP2515_OK)
   {
     return 0u;
   }
-#endif
-  (void)data;
-  (void)t;
+  g_h7_stats.tec  = tec;
+  g_h7_stats.rec  = rec;
+  g_h7_stats.eflg = eflg;
+  if ((eflg & (MCP2515_EFLG_RX0OVR | MCP2515_EFLG_RX1OVR)) != 0u)
+  {
+    g_h7_stats.rx_overflow++;
+  }
+  now_bus_off = ((eflg & MCP2515_EFLG_TXBO) != 0u) ? 1u : 0u;
+  if ((now_bus_off != 0u) && (bus_off_prev == 0u))
+  {
+    g_h7_stats.bus_off++;
+  }
+  bus_off_prev = now_bus_off;
   return 1u;
 }
-#endif
+
+#if CAN_PAIR_TEST_MODE
+
+static void pair_uart_print(const char *msg)
+{
+  size_t len = strlen(msg);
+  if (len > 0u)
+  {
+    (void)HAL_UART_Transmit(&huart3, (uint8_t *)msg, (uint16_t)len, PAIR_UART_TIMEOUT_MS);
+  }
+}
+
+static void pair_send_frames(uint32_t now)
+{
+  uint8_t data[CAN_COMM_DLC] = {0};
+  uint8_t c0 = 0u;
+  uint8_t c1 = 0u;
+  CanMotorCmd cmd = {0, 0, 0u, MASTER_ID_H7};
+  int r0, r1;
+
+  /* Se un buffer è rimasto bloccato in ritrasmissione (nessun ACK), annulla prima di ricaricare */
+  if ((mcp2515_tx_status(TXB_HB, &c0) == MCP2515_OK) && ((c0 & MCP2515_TXB_TXREQ) != 0u))
+  {
+    (void)mcp2515_tx_abort(TXB_HB);
+  }
+  if ((mcp2515_tx_status(TXB_CMD, &c1) == MCP2515_OK) && ((c1 & MCP2515_TXB_TXREQ) != 0u))
+  {
+    (void)mcp2515_tx_abort(TXB_CMD);
+  }
+
+  pair_seq++;
+
+  /* 0x020 per G4 ed ESP32 */
+  can_comm_pack_hb(data, pair_seq, pair_seq, H7_MODE_INIT);
+  r0 = mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
+  if (r0 == MCP2515_OK) { g_h7_stats.tx_ok++; }
+  else                  { g_h7_stats.tx_busy++; }
+
+  /* 0x030 con CRC-8 valido per G40 (ENABLE=0, velocità=0) */
+  can_comm_pack_motor_cmd(data, &cmd, pair_seq);
+  r1 = mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data);
+  if (r1 == MCP2515_OK)
+  {
+    g_h7_stats.tx_ok++;
+    last_cmd_seq = pair_seq;
+    cmd_sent_cycles = DWT->CYCCNT;
+    rtt_pending = 1u;
+  }
+  else
+  {
+    g_h7_stats.tx_busy++;
+  }
+
+  pair_tx_spi_ok = ((r0 == MCP2515_OK) && (r1 == MCP2515_OK)) ? 1u : 0u;
+  pair_tx_sent_ms = now;
+  pair_tx_verify_pending = 1u;
+}
+
+static uint8_t pair_verify_tx(void)
+{
+  uint8_t c0 = 0u;
+  uint8_t c1 = 0u;
+
+  if ((check_errors() == 0u) ||
+      (mcp2515_tx_status(TXB_HB, &c0) != MCP2515_OK) ||
+      (mcp2515_tx_status(TXB_CMD, &c1) != MCP2515_OK))
+  {
+    pair_tx_bus_ok = 0u;
+    return 0u;
+  }
+
+  /* Trasmissione riuscita solo se nessun errore bus/ACK: TEC==0, no TXBO, no TXERR/TXREQ pendente */
+  if ((pair_tx_spi_ok != 0u) &&
+      (g_h7_stats.tec == 0u) &&
+      ((g_h7_stats.eflg & MCP2515_EFLG_TXBO) == 0u) &&
+      (((c0 | c1) & (MCP2515_TXB_TXERR | MCP2515_TXB_TXREQ)) == 0u))
+  {
+    pair_tx_bus_ok = 1u;
+  }
+  else
+  {
+    pair_tx_bus_ok = 0u;
+    if ((c0 & MCP2515_TXB_TXREQ) != 0u) { (void)mcp2515_tx_abort(TXB_HB); }
+    if ((c1 & MCP2515_TXB_TXREQ) != 0u) { (void)mcp2515_tx_abort(TXB_CMD); }
+  }
+
+  return 1u;
+}
+
+static void pair_print_status(uint32_t now)
+{
+  char buf[128];
+  const uint8_t g4_ok  = ((g_h7_stats.hb_g4.seen != 0u) &&
+                          ((now - pair_rx_g4_ms) < PAIR_RX_ALIVE_MS)) ? 1u : 0u;
+  const uint8_t g40_ok = ((g_h7_stats.motor_st.seen != 0u) &&
+                          ((now - pair_rx_g40_ms) < PAIR_RX_ALIVE_MS)) ? 1u : 0u;
+  const uint8_t esp_ok = ((g_h7_stats.remote.seen != 0u) &&
+                          ((now - pair_rx_esp_ms) < PAIR_RX_ALIVE_MS)) ? 1u : 0u;
+
+  (void)snprintf(buf, sizeof(buf),
+                 "[H7] TX %s (seq=%u) | RX: G4=%s, G40=%s, ESP32=%s | TEC=%u REC=%u EFLG=0x%02X\r\n",
+                 (pair_tx_bus_ok != 0u) ? "OK" : "ERR",
+                 (unsigned)pair_seq,
+                 (g4_ok  != 0u) ? "OK" : "NO",
+                 (g40_ok != 0u) ? "OK" : "NO",
+                 (esp_ok != 0u) ? "OK" : "NO",
+                 (unsigned)g_h7_stats.tec,
+                 (unsigned)g_h7_stats.rec,
+                 (unsigned)g_h7_stats.eflg);
+  pair_uart_print(buf);
+}
+
+#else
 
 static void send_frames(void)
 {
   uint8_t data[CAN_COMM_DLC] = {0};
   CanMotorCmd cmd = {0, 0, 0u, MASTER_ID_H7};
-#if CAN_HW_TEST != 0
-  if (test_cmd(&cmd, HAL_GetTick()) == 0u)
-  {
-    k++;
-    can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
-    (void)mcp2515_send(TXB_HB, CAN_ID_HB_H7, data);
-    return;
-  }
-#elif (H7_CAN_STANDALONE_TEST == 0)
+
   Robokit_Nav_GetMotorCmd(&cmd);
   cmd.master_id = MASTER_ID_H7;
 
@@ -247,22 +350,14 @@ static void send_frames(void)
       }
     }
   }
-#endif
 
   k++;
   can_comm_pack_hb(data, k, hb_seq++, H7_MODE_INIT);
   if (mcp2515_send(TXB_HB, CAN_ID_HB_H7, data) == MCP2515_OK) { g_h7_stats.tx_ok++; }
   else                                                       { g_h7_stats.tx_busy++; }
 
-  /* 0x030 verso la G40: v_sx = v_dx = 0, ENABLE spento, CRC-8 in B7 */
+  /* 0x030 verso la G40: CRC-8 in B7 */
   can_comm_pack_motor_cmd(data, &cmd, cmd_seq);
-#if CAN_HW_TEST == 2
-  if (++bad_cnt >= CAN_TEST_BAD_EVERY)
-  {
-    bad_cnt = 0u;
-    data[CAN_COMM_B_CRC] ^= 0x5Au;   /* CRC sbagliato di proposito */
-  }
-#endif
   if (mcp2515_send(TXB_CMD, CAN_ID_MOTOR_CMD, data) == MCP2515_OK)
   {
     g_h7_stats.tx_ok++;
@@ -277,36 +372,18 @@ static void send_frames(void)
   cmd_seq++;
 }
 
-/* Tempo tra la partenza del 0x030 e la risposta 0x050 con la stessa eco. */
-static void measure_rtt(uint8_t echo)
-{
-  uint32_t us;
-
-  if (rtt_pending == 0u)
-  {
-    return;   /* 0x050 periodico con un'eco già misurata */
-  }
-  if (echo != last_cmd_seq)
-  {
-    g_h7_stats.rtt_mismatch++;
-    return;
-  }
-  rtt_pending = 0u;
-  us = (DWT->CYCCNT - cmd_sent_cycles) / (SystemCoreClock / 1000000u);
-  if ((g_h7_stats.rtt_count == 0u) || (us < g_h7_stats.rtt_min_us)) { g_h7_stats.rtt_min_us = us; }
-  if (us > g_h7_stats.rtt_max_us)                                   { g_h7_stats.rtt_max_us = us; }
-  g_h7_stats.rtt_sum_us += us;
-  g_h7_stats.rtt_count++;
-}
+#endif
 
 /* Ritorna 0 se c'è stato un errore SPI. */
-static uint8_t receive_frames(void)
+static uint8_t receive_frames(uint32_t now)
 {
   uint16_t id;
   uint8_t dlc;
   uint8_t data[CAN_COMM_DLC];
   uint8_t n;
   int r;
+
+  (void)now;
 
   for (n = 0u; n < MAX_RX_PER_STEP; n++)
   {
@@ -328,10 +405,18 @@ static uint8_t receive_frames(void)
     {
       case CAN_ID_HB_G4:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_g4, can_comm_seq(data));
+#if CAN_PAIR_TEST_MODE
+        pair_rx_g4_ms = now;
+        HAL_GPIO_TogglePin(PC7_LED2_GREEN_GPIO_Port, PC7_LED2_GREEN_Pin);
+#endif
         break;
       case CAN_ID_REMOTE_CMD:
         can_seq_update((CanSeqTrack *)&g_h7_stats.remote, can_comm_seq(data));
         can_comm_unpack_remote(data, (CanRemoteCmd *)&g_h7_stats.remote_last);
+#if CAN_PAIR_TEST_MODE
+        pair_rx_esp_ms = now;
+        HAL_GPIO_TogglePin(PC7_LED2_GREEN_GPIO_Port, PC7_LED2_GREEN_Pin);
+#endif
         break;
       case CAN_ID_MOTOR_STATUS:
         if (can_comm_crc_ok((uint16_t)id, data) == 0u)
@@ -342,6 +427,10 @@ static uint8_t receive_frames(void)
         can_seq_update((CanSeqTrack *)&g_h7_stats.motor_st, can_comm_seq(data));
         can_comm_unpack_motor_status(data, (CanMotorStatus *)&g_h7_stats.motor_last);
         measure_rtt(g_h7_stats.motor_last.echo);
+#if CAN_PAIR_TEST_MODE
+        pair_rx_g40_ms = now;
+        HAL_GPIO_TogglePin(PC7_LED2_GREEN_GPIO_Port, PC7_LED2_GREEN_Pin);
+#endif
         break;
       case CAN_ID_HB_H7:
         can_seq_update((CanSeqTrack *)&g_h7_stats.hb_h7_loop, can_comm_seq(data));
@@ -354,36 +443,18 @@ static uint8_t receive_frames(void)
   return 1u;
 }
 
-/* Ritorna 0 se c'è stato un errore SPI. */
-static uint8_t check_errors(void)
-{
-  uint8_t tec, rec, eflg, now_bus_off;
-
-  if (mcp2515_errors(&tec, &rec, &eflg) != MCP2515_OK)
-  {
-    return 0u;
-  }
-  g_h7_stats.tec = tec;
-  g_h7_stats.rec = rec;
-  if ((eflg & (MCP2515_EFLG_RX0OVR | MCP2515_EFLG_RX1OVR)) != 0u)
-  {
-    g_h7_stats.rx_overflow++;
-  }
-  now_bus_off = ((eflg & MCP2515_EFLG_TXBO) != 0u) ? 1u : 0u;
-  if ((now_bus_off != 0u) && (bus_off_prev == 0u))
-  {
-    g_h7_stats.bus_off++;
-  }
-  bus_off_prev = now_bus_off;
-  return 1u;
-}
-
 static void update_live_watch(void)
 {
   g_h7_can_live.alive_ticks++;
   g_h7_can_live.fsm_state   = state;
   g_h7_can_live.tec         = g_h7_stats.tec;
   g_h7_can_live.rec         = g_h7_stats.rec;
+  g_h7_can_live.eflg        = g_h7_stats.eflg;
+#if CAN_PAIR_TEST_MODE
+  g_h7_can_live.tx_bus_ok   = pair_tx_bus_ok;
+#else
+  g_h7_can_live.tx_bus_ok   = ((g_h7_stats.tec == 0u) && ((g_h7_stats.eflg & MCP2515_EFLG_TXBO) == 0u)) ? 1u : 0u;
+#endif
   g_h7_can_live.init_fail   = g_h7_stats.init_fail;
   g_h7_can_live.spi_err     = g_h7_stats.spi_err;
   g_h7_can_live.bus_off     = g_h7_stats.bus_off;
@@ -406,7 +477,7 @@ static void update_live_watch(void)
 void fsm_logic_init(void)
 {
   cycle_counter_start();
-#if (CAN_HW_TEST == 0) && (H7_CAN_STANDALONE_TEST == 0)
+#if !CAN_PAIR_TEST_MODE
   ImuTilt_DebounceInit(&s_tilt_flt);
 #endif
   state = ST_INIT;
@@ -422,6 +493,12 @@ void fsm_logic(void)
       if (mcp2515_init(LOOPBACK) == MCP2515_OK)
       {
         last_tx_ms = now;
+#if CAN_PAIR_TEST_MODE
+        pair_last_print_ms = now;
+        pair_tx_verify_pending = 0u;
+        pair_tx_bus_ok = 0u;
+        pair_uart_print("[H7] CAN_PAIR_TEST_MODE attivo (MCP2515 500k, SPI5/64)\r\n");
+#endif
         state = ST_RUN;
       }
       else
@@ -432,12 +509,40 @@ void fsm_logic(void)
       break;
 
     case ST_RUN:
-      if (receive_frames() == 0u)
+      if (receive_frames(now) == 0u)
       {
         g_h7_stats.spi_err++;
         go_error();
         break;
       }
+#if CAN_PAIR_TEST_MODE
+      if ((pair_tx_verify_pending != 0u) && ((now - pair_tx_sent_ms) >= PAIR_TX_VERIFY_MS))
+      {
+        pair_tx_verify_pending = 0u;
+        if (pair_verify_tx() == 0u)
+        {
+          g_h7_stats.spi_err++;
+          go_error();
+          break;
+        }
+      }
+      if ((now - last_tx_ms) >= PAIR_TX_PERIOD_MS)
+      {
+        last_tx_ms += PAIR_TX_PERIOD_MS;
+        pair_send_frames(now);
+      }
+      if ((now - pair_last_print_ms) >= PAIR_PRINT_PERIOD_MS)
+      {
+        pair_last_print_ms += PAIR_PRINT_PERIOD_MS;
+        if (check_errors() == 0u)
+        {
+          g_h7_stats.spi_err++;
+          go_error();
+          break;
+        }
+        pair_print_status(now);
+      }
+#else
       if ((now - last_tx_ms) >= PERIOD_MS)
       {
         last_tx_ms += PERIOD_MS;
@@ -448,6 +553,7 @@ void fsm_logic(void)
           go_error();
         }
       }
+#endif
       break;
 
     case ST_ERROR:

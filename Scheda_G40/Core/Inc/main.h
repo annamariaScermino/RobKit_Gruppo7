@@ -59,7 +59,8 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 
 /* USER CODE BEGIN Private defines */
-
+#define LD2_Pin GPIO_PIN_5
+#define LD2_GPIO_Port GPIOA
 /* USER CODE END Private defines */
 
 #ifdef __cplusplus

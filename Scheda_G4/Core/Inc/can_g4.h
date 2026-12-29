@@ -15,6 +15,11 @@
 
 #define CAN_G4_HB_PERIOD_MS  20u
 
+/* 1 = test a coppie Ping-Pong (risposta su 0x020 + toggle LED PA5); 0 = firmware rover */
+#ifndef CAN_PAIR_TEST_MODE
+#define CAN_PAIR_TEST_MODE   1
+#endif
+
 typedef struct
 {
   CanSeqTrack hb_h7;       /**< 0x020 */

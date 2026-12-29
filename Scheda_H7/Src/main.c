@@ -129,7 +129,7 @@ int main(void)
   MX_I2C5_Init();
   MX_SPI3_Init();
   /* USER CODE BEGIN 2 */
-#if H7_CAN_STANDALONE_TEST
+#if CAN_PAIR_TEST_MODE
   fsm_logic_init();
   while (1)
   {

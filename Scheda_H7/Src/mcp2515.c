@@ -178,6 +178,24 @@ int mcp2515_send(uint8_t txb, uint16_t id, const uint8_t data[8])
   return xfer(tx, NULL, 1u);
 }
 
+int mcp2515_tx_status(uint8_t txb, uint8_t *ctrl)
+{
+  if ((txb > 2u) || (ctrl == NULL))
+  {
+    return MCP2515_ERR;
+  }
+  return read_reg((uint8_t)(REG_TXB0CTRL + 0x10u * txb), ctrl);
+}
+
+int mcp2515_tx_abort(uint8_t txb)
+{
+  if (txb > 2u)
+  {
+    return MCP2515_ERR;
+  }
+  return bit_modify((uint8_t)(REG_TXB0CTRL + 0x10u * txb), TXREQ, 0u);
+}
+
 int mcp2515_receive(uint16_t *id, uint8_t *dlc, uint8_t data[8])
 {
   uint8_t intf;

@@ -15,6 +15,10 @@
 #include "gpio.h"
 #include "can_g40.h"
 #include "sabertooth.h"
+#if CAN_PAIR_TEST_MODE
+#include <stdio.h>
+#include <string.h>
+#endif
 
 /* Private define ------------------------------------------------------------*/
 #define TS_SEC          0.01f       /* Periodo di campionamento: 10 ms */
@@ -57,6 +61,7 @@ volatile float err_dx     = 0.0f;   /* Errore velocità DX [impulsi/s] */
 volatile float pwm_sx     = 0.0f;   /* Comando PWM SX [-100..100 %] */
 volatile float pwm_dx     = 0.0f;   /* Comando PWM DX [-100..100 %] */
 
+#if !CAN_PAIR_TEST_MODE
 /* Stato interno regolatori PI e rampe di decelerazione */
 static float integral_sx = 0.0f;
 static float integral_dx = 0.0f;
@@ -64,13 +69,18 @@ static DecelRampState ramp_sx = {0.0f, 0u};
 static DecelRampState ramp_dx = {0.0f, 0u};
 static uint16_t prev_cnt_sx = 0;
 static uint16_t prev_cnt_dx = 0;
+#endif
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
+#if CAN_PAIR_TEST_MODE
+static void g40_pair_test_run(void);
+#else
 static float ClampFloat(float val, float min_val, float max_val);
 static float AbsFloat(float val);
 static float ApplyDecelRamp(DecelRampState *state, float target, float meas, float decel_max);
 static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, float *integral, float *err_out);
+#endif
 
 /**
   * @brief  The application entry point.
@@ -87,6 +97,13 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_LPUART1_UART_Init();
+#if CAN_PAIR_TEST_MODE
+  MX_USART2_UART_Init();
+  MX_FDCAN2_Init();
+  Sabertooth_StopAll();
+  CanG40_Init();
+  g40_pair_test_run();
+#else
   MX_TIM3_Init();
   MX_TIM4_Init();
   MX_FDCAN2_Init();
@@ -214,7 +231,144 @@ int main(void)
       Sabertooth_Drive(pwm_sx, pwm_dx);
     }
   }
+#endif
 }
+
+#if CAN_PAIR_TEST_MODE
+
+static void g40_uart_print(const char *msg)
+{
+  size_t len = strlen(msg);
+  if (len > 0u)
+  {
+    (void)HAL_UART_Transmit(&huart2, (uint8_t *)msg, (uint16_t)len, 20u);
+  }
+}
+
+static void g40_pair_test_run(void)
+{
+  FDCAN_RxHeaderTypeDef rx_hdr;
+  FDCAN_TxHeaderTypeDef tx_hdr = {0};
+  uint8_t rx_data[CAN_COMM_DLC];
+  uint8_t tx_data[CAN_COMM_DLC];
+  uint8_t tx_seq = 0u;
+  uint32_t last_err_ms = HAL_GetTick();
+  uint32_t last_err_print_ms = last_err_ms;
+  char buf[128];
+
+  tx_hdr.Identifier          = CAN_ID_MOTOR_STATUS;
+  tx_hdr.IdType              = FDCAN_STANDARD_ID;
+  tx_hdr.TxFrameType         = FDCAN_DATA_FRAME;
+  tx_hdr.DataLength          = FDCAN_DLC_BYTES_8;
+  tx_hdr.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
+  tx_hdr.BitRateSwitch       = FDCAN_BRS_OFF;
+  tx_hdr.FDFormat            = FDCAN_CLASSIC_CAN;
+  tx_hdr.TxEventFifoControl  = FDCAN_NO_TX_EVENTS;
+  tx_hdr.MessageMarker       = 0u;
+
+  g40_uart_print("[G40] CAN_PAIR_TEST_MODE attivo (FDCAN2 500k, filtro 0x010/0x030)\r\n");
+
+  while (1)
+  {
+    uint32_t now = HAL_GetTick();
+
+    while (HAL_FDCAN_GetRxFifoFillLevel(&hfdcan2, FDCAN_RX_FIFO0) > 0u)
+    {
+      if (HAL_FDCAN_GetRxMessage(&hfdcan2, FDCAN_RX_FIFO0, &rx_hdr, rx_data) != HAL_OK)
+      {
+        break;
+      }
+      if ((rx_hdr.IdType != FDCAN_STANDARD_ID) || (rx_hdr.DataLength != FDCAN_DLC_BYTES_8))
+      {
+        g_can_g40_stats.rx_other++;
+        continue;
+      }
+      if (rx_hdr.Identifier == CAN_ID_MOTOR_CMD)
+      {
+        uint8_t rx_seq = can_comm_seq(rx_data);
+        if (can_comm_crc_ok(CAN_ID_MOTOR_CMD, rx_data) == 0u)
+        {
+          g_can_g40_stats.crc_err++;
+          (void)snprintf(buf, sizeof(buf), "[G40] RX CRC ERR (ID=0x030, seq=%u)\r\n", (unsigned)rx_seq);
+          g40_uart_print(buf);
+          continue;
+        }
+        can_seq_update((CanSeqTrack *)&g_can_g40_stats.motor_cmd, rx_seq);
+        HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+
+        CanMotorStatus st = {0, 0, 0u, rx_seq};
+        can_comm_pack_motor_status(tx_data, &st, tx_seq);
+        uint8_t sent = 0u;
+        if ((HAL_FDCAN_GetTxFifoFreeLevel(&hfdcan2) > 0u) &&
+            (HAL_FDCAN_AddMessageToTxFifoQ(&hfdcan2, &tx_hdr, tx_data) == HAL_OK))
+        {
+          g_can_g40_stats.tx_ok++;
+          sent = 1u;
+        }
+        else
+        {
+          g_can_g40_stats.tx_fail++;
+        }
+        (void)snprintf(buf, sizeof(buf),
+                       "[G40] RX OK da H7 (ID=0x030, seq=%u) -> TX 0x050 (seq=%u, %s)\r\n",
+                       (unsigned)rx_seq,
+                       (unsigned)tx_seq,
+                       (sent != 0u) ? "OK" : "ERR");
+        g40_uart_print(buf);
+        tx_seq++;
+      }
+      else if (rx_hdr.Identifier == CAN_ID_STOP)
+      {
+        uint8_t rx_seq = can_comm_seq(rx_data);
+        can_seq_update((CanSeqTrack *)&g_can_g40_stats.stop, rx_seq);
+        (void)snprintf(buf, sizeof(buf), "[G40] RX STOP (ID=0x010, seq=%u)\r\n", (unsigned)rx_seq);
+        g40_uart_print(buf);
+      }
+      else
+      {
+        g_can_g40_stats.rx_other++;
+      }
+    }
+
+    if ((now - last_err_ms) >= 500u)
+    {
+      FDCAN_ErrorCountersTypeDef ec;
+      FDCAN_ProtocolStatusTypeDef ps;
+      last_err_ms = now;
+
+      if (HAL_FDCAN_GetErrorCounters(&hfdcan2, &ec) == HAL_OK)
+      {
+        g_can_g40_stats.tec = (uint8_t)ec.TxErrorCnt;
+        g_can_g40_stats.rec = (uint8_t)ec.RxErrorCnt;
+      }
+      if ((HAL_FDCAN_GetProtocolStatus(&hfdcan2, &ps) == HAL_OK) && (ps.BusOff != 0u))
+      {
+        g_can_g40_stats.bus_off++;
+        (void)snprintf(buf, sizeof(buf),
+                       "[G40] FDCAN BUS_OFF! TEC=%lu REC=%lu -> recovery\r\n",
+                       (unsigned long)ec.TxErrorCnt,
+                       (unsigned long)ec.RxErrorCnt);
+        g40_uart_print(buf);
+        if (HAL_FDCAN_Stop(&hfdcan2) == HAL_OK)
+        {
+          CanG40_Init();
+        }
+      }
+      else if (((g_can_g40_stats.tec > 0u) || (g_can_g40_stats.rec > 0u)) &&
+               ((now - last_err_print_ms) >= 1000u))
+      {
+        last_err_print_ms = now;
+        (void)snprintf(buf, sizeof(buf),
+                       "[G40] FDCAN ERR: TEC=%u REC=%u\r\n",
+                       (unsigned)g_can_g40_stats.tec,
+                       (unsigned)g_can_g40_stats.rec);
+        g40_uart_print(buf);
+      }
+    }
+  }
+}
+
+#else
 
 static float ClampFloat(float val, float min_val, float max_val)
 {
@@ -330,6 +484,7 @@ static float ComputePI(float ref, float meas, float kp, float ki, float ff_val, 
 
   return u;
 }
+#endif
 
 /**
   * @brief System Clock Configuration (HSI 16 MHz)

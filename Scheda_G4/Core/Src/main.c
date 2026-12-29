@@ -52,7 +52,9 @@
 volatile float g_temp_c = 0.0f;
 volatile int32_t g_temp_err = 0;
 volatile int32_t g_us_err = 0;
+#if !CAN_PAIR_TEST_MODE
 static uint32_t s_last_temp_ms = 0U;
+#endif
 
 /* USER CODE END PV */
 
@@ -101,6 +103,7 @@ int main(void)
   MX_ADC5_Init();
   /* USER CODE BEGIN 2 */
   CanG4_Init();
+#if !CAN_PAIR_TEST_MODE
   g_temp_err = Robokit_Temp_Init(&hadc5);
   g_us_err = Robokit_Ultrasonic_Init(&htim3);
   s_last_temp_ms = HAL_GetTick();
@@ -108,6 +111,7 @@ int main(void)
   HAL_GPIO_WritePin(ledYellow1_GPIO_Port, ledYellow1_Pin, GPIO_PIN_SET);
   HAL_GPIO_WritePin(ledYellow2_GPIO_Port, ledYellow2_Pin, GPIO_PIN_SET);
   HAL_GPIO_WritePin(ledRed_GPIO_Port, ledRed_Pin, GPIO_PIN_SET);
+#endif
 
   /* USER CODE END 2 */
 
@@ -120,6 +124,7 @@ int main(void)
     /* USER CODE BEGIN 3 */
     uint32_t now = HAL_GetTick();
     CanG4_Poll(now);
+#if !CAN_PAIR_TEST_MODE
     Robokit_Ultrasonic_Poll(now);
     if ((now - s_last_temp_ms) >= 500U)
     {
@@ -131,6 +136,7 @@ int main(void)
         g_temp_c = t;
       }
     }
+#endif
   }
   /* USER CODE END 3 */
 }

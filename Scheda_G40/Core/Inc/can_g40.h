@@ -25,6 +25,11 @@
 #define CAN_G40_CMD_TIMEOUT_MS     200u
 #define CAN_G40_STATUS_PERIOD_MS   20u
 
+/* 1 = test a coppie Ping-Pong (risposta 0x050 su 0x030 valido + LED PA5 + USART2); 0 = controllo motori */
+#ifndef CAN_PAIR_TEST_MODE
+#define CAN_PAIR_TEST_MODE         1
+#endif
+
 typedef struct
 {
   CanSeqTrack stop;        /**< 0x010 */

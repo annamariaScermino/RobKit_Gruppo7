@@ -15,9 +15,9 @@
 #include <stdint.h>
 #include "can_comm.h"
 
-/* 1 = test CAN bare-metal in main() senza avviare FreeRTOS; 0 = architettura completa FreeRTOS */
-#ifndef H7_CAN_STANDALONE_TEST
-#define H7_CAN_STANDALONE_TEST  1
+/* 1 = test a coppie Ping-Pong (500 ms) con stampa su USART3 (115200); 0 = firmware rover FreeRTOS */
+#ifndef CAN_PAIR_TEST_MODE
+#define CAN_PAIR_TEST_MODE  1
 #endif
 
 typedef struct
@@ -36,6 +36,7 @@ typedef struct
   uint32_t init_fail;
   uint8_t  tec;
   uint8_t  rec;
+  uint8_t  eflg;            /**< registro EFLG MCP2515 */
   uint32_t rtt_count;       /**< risposte 0x050 con l'eco giusta */
   uint32_t rtt_min_us;
   uint32_t rtt_max_us;
@@ -54,6 +55,8 @@ typedef struct
   uint8_t  fsm_state;        /**< 0=INIT, 1=RUN, 2=ERROR */
   uint8_t  tec;              /**< TX Error Counter MCP2515 (0=ok, 128=nessun ACK) */
   uint8_t  rec;              /**< RX Error Counter MCP2515 */
+  uint8_t  eflg;             /**< registro EFLG MCP2515 */
+  uint8_t  tx_bus_ok;        /**< 1 se ultimo TX confermato sul bus (TEC=0, no TXERR/TXBO) */
   uint32_t init_fail;        /**< errori mcp2515_init (SPI/MCP2515) */
   uint32_t spi_err;          /**< errori SPI5 */
   uint32_t bus_off;          /**< eventi bus-off */
