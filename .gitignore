@@ -29,3 +29,5 @@ global-build.log
 
 # Workspace di STM32CubeIDE (impostazioni locali di ognuno)
 .metadata/
+
+/Private/
